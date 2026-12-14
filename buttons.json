@@ -17,6 +17,24 @@
           "value": "tell application \"System Events\"\nif not (exists process \"Zalo\") then error \"Zalo chưa mở\"\ntell process \"Zalo\"\ntry\nset value of attribute \"AXManualAccessibility\" to true\nend try\nset targets to {\"Từ chối\", \"Kết thúc\", \"Cúp máy\", \"Decline\", \"End call\", \"Reject\"}\nrepeat with w in windows\nset els to entire contents of w\nrepeat with e in els\ntry\nif role of e is \"AXButton\" then\nset n to \"\"\ntry\nset n to (name of e as text)\nend try\ntry\nset n to n & \" \" & (description of e as text)\nend try\ntry\nset n to n & \" \" & (title of e as text)\nend try\nrepeat with k in targets\nif n contains k then\nclick e\nreturn \"Đã từ chối / cúp máy\"\nend if\nend repeat\nend if\nend try\nend repeat\nend repeat\nend tell\nend tell\nerror \"Không thấy cuộc gọi trên Zalo\""
         },
         {
+          "label": "Giảm âm",
+          "icon": "volume-1",
+          "type": "applescript",
+          "value": "set v to (output volume of (get volume settings)) - 10\nif v > 100 then set v to 100\nif v < 0 then set v to 0\nset volume output volume v\nset volume output muted false\nreturn \"Âm lượng: \" & v & \"%\""
+        },
+        {
+          "label": "Tắt tiếng",
+          "icon": "volume-x",
+          "type": "applescript",
+          "value": "set m to not (output muted of (get volume settings))\nset volume output muted m\nif m then\nreturn \"Đã tắt tiếng\"\nelse\nreturn \"Âm lượng: \" & (output volume of (get volume settings)) & \"%\"\nend if"
+        },
+        {
+          "label": "Tăng âm",
+          "icon": "volume-2",
+          "type": "applescript",
+          "value": "set v to (output volume of (get volume settings)) + 10\nif v > 100 then set v to 100\nif v < 0 then set v to 0\nset volume output volume v\nset volume output muted false\nreturn \"Âm lượng: \" & v & \"%\""
+        },
+        {
           "label": "Undo",
           "icon": "undo",
           "type": "keys",
