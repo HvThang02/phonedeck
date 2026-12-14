@@ -392,5 +392,22 @@
         }
       ]
     }
+  ],
+  "dials": [
+    {
+      "label": "Âm lượng",
+      "icon": "volume-2",
+      "type": "volume"
+    },
+    {
+      "label": "Mic",
+      "icon": "mic",
+      "type": "mic"
+    },
+    {
+      "label": "Tai nghe",
+      "icon": "headphones",
+      "type": "anc"
+    }
   ]
 }

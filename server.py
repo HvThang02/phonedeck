@@ -211,9 +211,101 @@ def run_freebuds(mode):
     return (not bad), msg
 
 
+# ---------------------------------------------------------------- núm xoay (dials)
+
+ANC_STEPS = ["off", "aware", "anc"]  # nấc 0, 1, 2
+ANC_LABELS = ["Tắt", "Xuyên âm", "Chống ồn"]
+_dial_state = {"anc": None, "mic_last": 75}
+
+
+def osa(*lines):
+    args = ["osascript"]
+    for l in lines:
+        args += ["-e", l]
+    r = subprocess.run(args, capture_output=True, text=True, timeout=10)
+    if r.returncode != 0:
+        raise RuntimeError(r.stderr.strip() or "osascript lỗi")
+    return r.stdout.strip()
+
+
+def volume_settings():
+    out = osa("set s to get volume settings",
+              'return (output volume of s as text) & "," & (input volume of s as text) & "," & (output muted of s as text)')
+    o, i, m = out.split(",")
+    return int(float(o)) if o != "missing value" else 0, int(float(i)) if i != "missing value" else 0, m == "true"
+
+
+def dial_values(cfg_dials):
+    vals = []
+    try:
+        out_v, in_v, muted = volume_settings()
+    except Exception:  # noqa: BLE001 - không phải macOS
+        out_v, in_v, muted = 0, 0, False
+    for d in cfg_dials:
+        t = d.get("type")
+        if t == "volume":
+            vals.append({"value": out_v, "text": "Tắt tiếng" if muted else f"{out_v}%", "dim": muted})
+        elif t == "mic":
+            vals.append({"value": in_v, "text": "Tắt mic" if in_v == 0 else f"{in_v}%", "dim": in_v == 0})
+        elif t == "anc":
+            a = _dial_state["anc"]
+            vals.append({"value": a if a is not None else 0,
+                         "text": ANC_LABELS[a] if a is not None else "—", "dim": a is None})
+        else:
+            vals.append({"value": 0, "text": "?"})
+    return vals
+
+
+def dial_set(d, value=None, press=False):
+    """Đổi giá trị một núm. Trả về thông báo."""
+    t = d.get("type")
+    if t == "volume":
+        if press:
+            osa("set volume output muted (not (output muted of (get volume settings)))")
+            return "Đã đổi tắt/bật tiếng"
+        v = max(0, min(100, int(value)))
+        osa(f"set volume output volume {v}", "set volume output muted false")
+        return f"Âm lượng {v}%"
+    if t == "mic":
+        _, cur, _ = volume_settings()
+        if press:
+            if cur > 0:
+                _dial_state["mic_last"] = cur
+                v = 0
+            else:
+                v = _dial_state["mic_last"] or 75
+        else:
+            v = max(0, min(100, int(value)))
+        osa(f"set volume input volume {v}")
+        return "Tắt mic" if v == 0 else f"Mic {v}%"
+    if t == "anc":
+        cur = _dial_state["anc"] if _dial_state["anc"] is not None else 0
+        step = (cur + 1) % 3 if press else max(0, min(2, int(value)))
+        ok, msg = run_freebuds(ANC_STEPS[step])
+        if ok:
+            _dial_state["anc"] = step
+            return msg
+        raise RuntimeError(msg)
+    raise RuntimeError(f"Loại núm không hỗ trợ: {t}")
+
+
+def refresh_anc_state():
+    """Đọc chế độ chống ồn hiện tại của tai nghe (chạy nền, vì mất 1-2 giây)."""
+    try:
+        ok, msg = run_freebuds("status")
+        for i, name in enumerate(["Tắt chống ồn", "Xuyên âm", "Chống ồn"]):
+            if ok and msg.endswith(name):
+                _dial_state["anc"] = i
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def run_button(btn, focus_app=None):
     if btn.get("type") == "freebuds":
-        return run_freebuds(btn.get("value", "status"))
+        ok, msg = run_freebuds(btn.get("value", "status"))
+        if ok and btn.get("value") in ANC_STEPS:
+            _dial_state["anc"] = ANC_STEPS.index(btn.get("value"))
+        return ok, msg
     if btn.get("type") == "update":
         try:
             return True, check_update()[1]
@@ -354,6 +446,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(404, {"error": "not found"})
             with open(fp, "rb") as f:
                 return self._send(200, f.read(), ctype)
+        if path == "/api/dials":
+            if not self._authorized():
+                return self._send(401, {"error": "Sai mã truy cập"})
+            dials = load_buttons().get("dials", [])
+            return self._send(200, {"values": dial_values(dials)})
         if path == "/api/buttons":
             if not self._authorized():
                 return self._send(401, {"error": "Sai mã truy cập"})
@@ -379,12 +476,27 @@ class Handler(BaseHTTPRequestHandler):
                         for bi, b in enumerate(page.get("buttons", []))
                     ],
                 })
+            dials = [{"label": d.get("label", ""), "icon": d.get("icon", ""),
+                      "type": d.get("type", ""), "steps": ANC_LABELS if d.get("type") == "anc" else None}
+                     for d in cfg.get("dials", [])]
             return self._send(200, {"version": VERSION, "columns": cfg.get("columns", 3),
-                                    "pages": pages})
+                                    "pages": pages, "dials": dials})
         return self._send(404, {"error": "not found"})
 
     def do_POST(self):
         path = urlparse(self.path).path
+        if path == "/api/dial":
+            if not self._authorized():
+                return self._send(401, {"error": "Sai mã truy cập"})
+            length = int(self.headers.get("Content-Length", "0") or 0)
+            try:
+                data = json.loads(self.rfile.read(length) or b"{}")
+                dials = load_buttons().get("dials", [])
+                d = dials[int(data["index"])]
+                msg = dial_set(d, data.get("value"), bool(data.get("press")))
+                return self._send(200, {"ok": True, "message": msg, "values": dial_values(dials)})
+            except Exception as e:  # noqa: BLE001
+                return self._send(500, {"ok": False, "message": str(e)})
         if path == "/api/update":
             if not self._authorized():
                 return self._send(401, {"error": "Sai mã truy cập"})
@@ -434,6 +546,7 @@ if __name__ == "__main__":
     threading.Thread(target=updater_loop, daemon=True).start()
     if sys.platform == "darwin":  # build sẵn FreeBudsCtl để lần bấm đầu không phải chờ
         threading.Thread(target=ensure_freebuds_built, daemon=True).start()
+        threading.Thread(target=refresh_anc_state, daemon=True).start()
         # build sẵn PhoneDeckHelper (gửi phím + click)
         threading.Thread(target=lambda: subprocess.run(
             ["/bin/bash", HELPER_SH, "--build"],
