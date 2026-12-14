@@ -281,6 +281,8 @@ class Handler(BaseHTTPRequestHandler):
                             "icon": b.get("icon", ""),
                             "hint": b.get("hint") or (keys_hint(b.get("value", ""))
                                                       if b.get("type") == "keys" else ""),
+                            # Nút "phone": mở link ngay trên iPhone, không chạy gì trên Mac
+                            **({"phone_url": b.get("value", "")} if b.get("type") == "phone" else {}),
                         }
                         for bi, b in enumerate(page.get("buttons", []))
                     ],
