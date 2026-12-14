@@ -334,8 +334,9 @@ class Handler(BaseHTTPRequestHandler):
                     "<body style='background:#000;color:#ddd;font:12px ui-monospace,monospace;margin:0'>"
                     "<div style='position:sticky;top:0;background:#111;padding:10px'>"
                     "<a href='javascript:history.back()' style='color:#fff'>← Quay lại</a> &nbsp; "
-                    "<button onclick=\"navigator.clipboard.writeText(document.getElementById('l').innerText)"
-                    ".then(()=>this.textContent='Đã copy')\">Copy tất cả</button></div>"
+                    "<button onclick=\"var r=document.createRange();r.selectNodeContents(document.getElementById('l'));"
+                    "var s=getSelection();s.removeAllRanges();s.addRange(r);"
+                    "this.textContent=document.execCommand('copy')?'Đã copy':'Đã chọn, bấm Copy'\">Copy tất cả</button></div>"
                     "<pre id=l style='white-space:pre-wrap;padding:10px'>"
                     + _html.escape("\n".join(parts)) + "</pre>")
             return self._send(200, body, "text/html; charset=utf-8")
