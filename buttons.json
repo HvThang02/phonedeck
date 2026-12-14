@@ -95,6 +95,13 @@
           "value": "ctrl+cmd+q"
         },
         {
+          "label": "Reset Bluetooth",
+          "icon": "bluetooth",
+          "type": "shell",
+          "confirm": "Reset Bluetooth sẽ XOÁ toàn bộ thiết bị đã ghép đôi (cả bàn phím, chuột, tai nghe). Sau đó phải restart Mac và ghép đôi lại. Tiếp tục?",
+          "value": "nohup osascript -e 'do shell script \"rm -f /Library/Preferences/com.apple.Bluetooth.plist; pkill bluetoothd\" with administrator privileges' >/dev/null 2>&1 &\necho \"Nhập mật khẩu trên Mac. Xong thì restart máy rồi ghép đôi lại thiết bị.\""
+        },
+        {
           "label": "Xem log",
           "icon": "file-text",
           "type": "phone",
