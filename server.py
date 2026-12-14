@@ -67,7 +67,13 @@ def merge_new_defaults(cfg, default):
     for dp in default.get("pages", []):
         prev = None
         for b in dp.get("buttons", []):
-            if b.get("since", 1) > rev and b.get("label") not in have:
+            if b.get("since", 1) > rev and b.get("label") in have:
+                # nút mặc định đã được nâng cấp: thay bản cũ (bản cũ cũng từ mặc định, có "since")
+                for p in cfg["pages"]:
+                    for i, x in enumerate(p.get("buttons", [])):
+                        if x.get("label") == b.get("label") and "since" in x and x["since"] < b["since"]:
+                            p["buttons"][i] = dict(b)
+            elif b.get("since", 1) > rev and b.get("label") not in have:
                 page = next((p for p in cfg["pages"] if p.get("name") == dp.get("name")), cfg["pages"][0])
                 labels = [x.get("label") for x in page["buttons"]]
                 i = labels.index(prev) + 1 if prev in labels else len(labels)
@@ -470,7 +476,7 @@ class Handler(BaseHTTPRequestHandler):
             if not secrets.compare_digest(q.get("t", [""])[0], SETTINGS["token"]):
                 return self._send(401, "Sai mã truy cập", "text/plain; charset=utf-8")
             parts = []
-            for name, n in (("zalo-call.log", 80), ("freebuds.log", 60), ("phonedeck.log", 40)):
+            for name, n in (("jarvis-shutdown.log", 30), ("zalo-call.log", 80), ("freebuds.log", 60), ("phonedeck.log", 40)):
                 fp = os.path.join(BASE, name)
                 if os.path.exists(fp):
                     with open(fp, encoding="utf-8", errors="replace") as fh:

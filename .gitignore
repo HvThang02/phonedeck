@@ -14,3 +14,5 @@ zalo-call.log
 preview-*.png
 buttons.local.json
 buttons.local.json.*
+jarvis-shutdown.log
+.jarvis-shutdown.lock

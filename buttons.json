@@ -1,5 +1,5 @@
 {
-  "defaults_rev": 2,
+  "defaults_rev": 3,
   "columns": 4,
   "pages": [
     {
@@ -92,10 +92,10 @@
         {
           "label": "Tắt máy",
           "icon": "power",
-          "type": "applescript",
-          "value": "tell application \"System Events\" to shut down",
-          "confirm": "Tắt máy Mac?",
-          "since": 2
+          "type": "shell",
+          "value": "nohup /usr/bin/python3 \"$HOME/phonedeck/tools/jarvis_shutdown.py\" >/dev/null 2>&1 & echo \"Đã nhắn Jarvis, chờ báo xong sẽ tắt máy\"",
+          "confirm": "Nhắn Jarvis dừng hết task rồi tắt máy?",
+          "since": 3
         }
       ]
     },
