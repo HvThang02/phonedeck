@@ -1,17 +1,26 @@
 #!/bin/bash
-# zalo_call.sh right|left : bấm nút nghe (right) / từ chối (left) trên popup cuộc gọi Zalo
+# zalo_call.sh right|left : bấm nút nghe (right) / từ chối (left) trên cửa sổ cuộc gọi Zalo
+# Mọi lần chạy đều ghi log vào zalo-call.log (xem từ iPhone bằng nút "Xem log")
 cd "$(dirname "$0")" || exit 1
 LOG=../zalo-call.log
+{
+  echo "===== $(date '+%F %T') nút: $1"
+  osascript zalo_windows.applescript 2>&1
+} >> "$LOG"
+
 if [ ! -x click ] || [ click.swift -nt click ]; then
-  swiftc -O click.swift -o click 2>>"$LOG" || { echo "Không build được tools/click (xem zalo-call.log)"; exit 1; }
+  swiftc -O click.swift -o click 2>>"$LOG" || { echo "Không build được tools/click (xem log)"; exit 1; }
 fi
-POS=$(osascript zalo_find.applescript "$1" 2>>"$LOG") || { tail -1 "$LOG" | sed 's/.*error: //'; exit 1; }
-echo "$(date) $1 -> $POS" >> "$LOG"
+
+if ! POS=$(osascript zalo_find.applescript "$1" 2>>"$LOG"); then
+  screencapture -x ../zalo-call.png
+  echo "Không tìm thấy nút -> đã chụp zalo-call.png" >> "$LOG"
+  MSG=$(grep -o 'error: .*' "$LOG" | tail -1 | sed 's/error: //; s/ (-[0-9]*)$//')
+  echo "${MSG:-Không tìm thấy nút cuộc gọi}"
+  exit 1
+fi
+echo "click tại $POS" >> "$LOG"
 ./click $POS
 sleep 0.8
-if osascript -e 'tell application "System Events" to exists process "ZaloCall"' 2>/dev/null | grep -q true && \
-   [ "$(osascript -e 'tell application "System Events" to count windows of process "ZaloCall"' 2>/dev/null)" != "0" ]; then
-  echo "Đã click tại $POS"
-else
-  echo "Đã click tại $POS (popup đã đóng)"
-fi
+echo "sau khi click: $(osascript zalo_windows.applescript 2>&1 | grep ZaloCall)" >> "$LOG"
+echo "Đã bấm"

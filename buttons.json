@@ -95,6 +95,12 @@
           "value": "ctrl+cmd+q"
         },
         {
+          "label": "Xem log",
+          "icon": "file-text",
+          "type": "phone",
+          "value": "/log"
+        },
+        {
           "label": "Cập nhật",
           "icon": "refresh",
           "type": "update"

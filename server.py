@@ -316,6 +316,29 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path
+        if path == "/log":
+            # Trang xem log trên iPhone: /log?t=MÃ
+            q = parse_qs(urlparse(self.path).query)
+            if not secrets.compare_digest(q.get("t", [""])[0], SETTINGS["token"]):
+                return self._send(401, "Sai mã truy cập", "text/plain; charset=utf-8")
+            parts = []
+            for name, n in (("zalo-call.log", 80), ("freebuds.log", 60), ("phonedeck.log", 40)):
+                fp = os.path.join(BASE, name)
+                if os.path.exists(fp):
+                    with open(fp, encoding="utf-8", errors="replace") as fh:
+                        lines = [l for l in fh.readlines() if '"GET /' not in l]
+                    parts.append(f"######## {name} (cuối {n} dòng)\n" + "".join(lines[-n:]))
+            parts.append(f"######## bản {VERSION}")
+            import html as _html
+            body = ("<!doctype html><meta name=viewport content='width=device-width'>"
+                    "<body style='background:#000;color:#ddd;font:12px ui-monospace,monospace;margin:0'>"
+                    "<div style='position:sticky;top:0;background:#111;padding:10px'>"
+                    "<a href='javascript:history.back()' style='color:#fff'>← Quay lại</a> &nbsp; "
+                    "<button onclick=\"navigator.clipboard.writeText(document.getElementById('l').innerText)"
+                    ".then(()=>this.textContent='Đã copy')\">Copy tất cả</button></div>"
+                    "<pre id=l style='white-space:pre-wrap;padding:10px'>"
+                    + _html.escape("\n".join(parts)) + "</pre>")
+            return self._send(200, body, "text/html; charset=utf-8")
         if path in STATIC:
             name, ctype = STATIC[path]
             fp = os.path.join(BASE, name)
