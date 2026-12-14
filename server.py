@@ -135,6 +135,12 @@ def build_command(btn, focus_app=None):
         return [shell, "-lc", v]
     if t == "applescript":
         return ["osascript", "-e", v]
+    if t == "keys" and os.path.exists(HELPER_SH) and sys.platform == "darwin":
+        # Gửi phím qua PhoneDeckHelper.app (có quyền Accessibility riêng)
+        keys_to_applescript(v)  # kiểm tra cú pháp
+        pre = (f"osascript -e 'tell application \"{focus_app}\" to activate' && sleep 0.15 && "
+               if focus_app else "")
+        return ["/bin/bash", "-c", pre + f'"{HELPER_SH}" key "$0"', v]
     if t == "keys":
         script = keys_to_applescript(v)
         if focus_app:
@@ -147,6 +153,7 @@ def build_command(btn, focus_app=None):
 
 
 FREEBUDS_APP = os.path.join(BASE, "FreeBudsCtl.app")
+HELPER_SH = os.path.join(BASE, "tools", "helper.sh")
 _freebuds_lock = threading.Lock()
 
 
@@ -426,9 +433,9 @@ if __name__ == "__main__":
     threading.Thread(target=updater_loop, daemon=True).start()
     if sys.platform == "darwin":  # build sẵn FreeBudsCtl để lần bấm đầu không phải chờ
         threading.Thread(target=ensure_freebuds_built, daemon=True).start()
-        # build sẵn công cụ click cho nút Zalo
+        # build sẵn PhoneDeckHelper (gửi phím + click)
         threading.Thread(target=lambda: subprocess.run(
-            ["/bin/bash", os.path.join(BASE, "tools", "zalo_call.sh"), "--build"],
+            ["/bin/bash", HELPER_SH, "--build"],
             capture_output=True), daemon=True).start()
     url = f"http://{local_ip()}:{port}/?t={SETTINGS['token']}"
     print("=" * 60)
