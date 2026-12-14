@@ -1,4 +1,5 @@
 {
+  "defaults_rev": 2,
   "columns": 4,
   "pages": [
     {
@@ -93,7 +94,8 @@
           "icon": "power",
           "type": "applescript",
           "value": "tell application \"System Events\" to shut down",
-          "confirm": "Tắt máy Mac?"
+          "confirm": "Tắt máy Mac?",
+          "since": 2
         }
       ]
     },

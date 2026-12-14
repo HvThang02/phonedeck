@@ -49,9 +49,31 @@ def load_settings():
 
 
 def load_buttons():
-    fp = LOCAL_BUTTONS_FILE if os.path.exists(LOCAL_BUTTONS_FILE) else BUTTONS_FILE
-    with open(fp, encoding="utf-8") as f:
-        return json.load(f)
+    with open(BUTTONS_FILE, encoding="utf-8") as f:
+        default = json.load(f)
+    if not os.path.exists(LOCAL_BUTTONS_FILE):
+        return default
+    with open(LOCAL_BUTTONS_FILE, encoding="utf-8") as f:
+        cfg = json.load(f)
+    merge_new_defaults(cfg, default)
+    return cfg
+
+
+def merge_new_defaults(cfg, default):
+    """Nút mặc định mới (có "since" > defaults_rev của bản tự sửa) vẫn hiện
+    trong bộ nút đã tự sửa, chèn vào trang cùng tên, sau nút đứng trước nó."""
+    rev = cfg.get("defaults_rev", 1)
+    have = {b.get("label") for p in cfg["pages"] for b in p.get("buttons", [])}
+    for dp in default.get("pages", []):
+        prev = None
+        for b in dp.get("buttons", []):
+            if b.get("since", 1) > rev and b.get("label") not in have:
+                page = next((p for p in cfg["pages"] if p.get("name") == dp.get("name")), cfg["pages"][0])
+                labels = [x.get("label") for x in page["buttons"]]
+                i = labels.index(prev) + 1 if prev in labels else len(labels)
+                page["buttons"].insert(i, dict(b))
+                have.add(b.get("label"))
+            prev = b.get("label")
 
 
 BUTTON_TYPES = {"keys", "app", "url", "phone", "shell", "applescript", "shortcut", "freebuds", "update"}
@@ -71,6 +93,8 @@ def save_local_buttons(cfg):
                 raise ValueError(f"Nút {b.get('label', '?')}: loại không hợp lệ")
             if b["type"] == "keys":
                 keys_to_applescript(b.get("value", ""))
+    with open(BUTTONS_FILE, encoding="utf-8") as f:
+        cfg["defaults_rev"] = json.load(f).get("defaults_rev", 1)
     tmp = LOCAL_BUTTONS_FILE + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(cfg, f, ensure_ascii=False, indent=2)
