@@ -7,14 +7,14 @@
         {
           "label": "Bắt máy Zalo",
           "icon": "phone",
-          "type": "applescript",
-          "value": "tell application \"System Events\"\nif not (exists process \"ZaloCall\") then error \"Không có cuộc gọi Zalo nào\"\ntell process \"ZaloCall\"\nset target to missing value\nset bestX to missing value\nrepeat with w in windows\ntry\nset els to entire contents of w\nrepeat with e in els\ntry\nset r to role of e\nif r is \"AXCheckBox\" then\nset {x, y} to position of e\nif bestX is missing value or x > bestX then\nset bestX to x\nset target to e\nend if\nend if\nend try\nend repeat\nend try\nend repeat\nif target is missing value then error \"Không thấy nút trên cửa sổ cuộc gọi Zalo\"\ntry\nperform action \"AXPress\" of target\non error\nclick target\nend try\nend tell\nend tell\nreturn \"Đã bắt máy\""
+          "type": "shell",
+          "value": "\"$HOME/phonedeck/tools/zalo_call.sh\" right"
         },
         {
           "label": "Từ chối / Cúp",
           "icon": "phone-off",
-          "type": "applescript",
-          "value": "tell application \"System Events\"\nif not (exists process \"ZaloCall\") then error \"Không có cuộc gọi Zalo nào\"\ntell process \"ZaloCall\"\nset target to missing value\nset bestX to missing value\nrepeat with w in windows\ntry\nset els to entire contents of w\nrepeat with e in els\ntry\nset r to role of e\nif r is \"AXCheckBox\" then\nset {x, y} to position of e\nif bestX is missing value or x < bestX then\nset bestX to x\nset target to e\nend if\nend if\nend try\nend repeat\nend try\nend repeat\nif target is missing value then error \"Không thấy nút trên cửa sổ cuộc gọi Zalo\"\ntry\nperform action \"AXPress\" of target\non error\nclick target\nend try\nend tell\nend tell\nreturn \"Đã từ chối\""
+          "type": "shell",
+          "value": "\"$HOME/phonedeck/tools/zalo_call.sh\" left"
         },
         {
           "label": "Dò Zalo",
