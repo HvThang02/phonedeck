@@ -595,9 +595,18 @@ if __name__ == "__main__":
             ["/bin/bash", HELPER_SH, "--build"],
             capture_output=True), daemon=True).start()
     url = f"http://{local_ip()}:{port}/?t={SETTINGS['token']}"
+    # Tên Bonjour (.local) không đổi khi router cấp IP mới -> nên dùng link này
+    try:
+        host = subprocess.run(["scutil", "--get", "LocalHostName"], capture_output=True,
+                              text=True, timeout=5).stdout.strip()
+    except Exception:  # noqa: BLE001
+        host = ""
+    stable = f"http://{host}.local:{port}/?t={SETTINGS['token']}" if host else ""
     print("=" * 60)
     print(f" PhoneDeck đang chạy (bản {VERSION})")
-    print(f" Mở trên iPhone:  {url}")
+    if stable:
+        print(f" Mở trên iPhone (nên dùng, không đổi khi đổi IP):  {stable}")
+    print(f" Hoặc theo IP hiện tại:  {url}")
     print(" (Safari -> nút Chia sẻ -> Thêm vào MH chính)")
     print("=" * 60, flush=True)
     try:
