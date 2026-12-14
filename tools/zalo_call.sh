@@ -20,7 +20,10 @@ if ! POS=$(osascript zalo_find.applescript "$1" 2>>"$LOG"); then
   exit 1
 fi
 echo "click tại $POS" >> "$LOG"
-./click $POS
+# Đưa cửa sổ cuộc gọi lên trước để nhận click
+osascript -e 'tell application "System Events" to set frontmost of process "ZaloCall" to true' 2>>"$LOG"
+sleep 0.2
+./click $POS >> "$LOG" 2>&1
 sleep 0.8
 echo "sau khi click: $(osascript zalo_windows.applescript 2>&1 | grep ZaloCall)" >> "$LOG"
 echo "Đã bấm"
