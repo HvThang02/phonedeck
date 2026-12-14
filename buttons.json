@@ -189,10 +189,10 @@
       "name": "Web dev",
       "buttons": [
         {
-          "label": "Chrome",
+          "label": "Brave",
           "icon": "globe",
           "type": "app",
-          "value": "Google Chrome"
+          "value": "Brave Browser"
         },
         {
           "label": "localhost:3000",
@@ -217,21 +217,21 @@
           "icon": "bug",
           "type": "keys",
           "value": "cmd+opt+i",
-          "app": "Google Chrome"
+          "app": "Brave Browser"
         },
         {
           "label": "Tải lại",
           "icon": "rotate-cw",
           "type": "keys",
           "value": "cmd+r",
-          "app": "Google Chrome"
+          "app": "Brave Browser"
         },
         {
           "label": "Tải lại sạch",
           "icon": "refresh",
           "type": "keys",
           "value": "cmd+shift+r",
-          "app": "Google Chrome"
+          "app": "Brave Browser"
         },
         {
           "label": "Xoá terminal",
