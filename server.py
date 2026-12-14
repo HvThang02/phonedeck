@@ -14,6 +14,8 @@ import shutil
 import sys
 import threading
 import time
+
+import monitor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -243,11 +245,19 @@ def ensure_freebuds_built():
     return None
 
 
+_bt_lock = threading.Lock()  # mỗi lúc chỉ một lệnh Bluetooth tới tai nghe
+
+
 def run_freebuds(mode):
+    with _bt_lock:
+        return _run_freebuds(mode)
+
+
+def _run_freebuds(mode):
     err = ensure_freebuds_built()
     if err:
         return False, err
-    out = os.path.join(BASE, ".freebuds.out")
+    out = os.path.join(BASE, ".freebuds-battery.out" if mode == "battery" else ".freebuds.out")
     log = os.path.join(BASE, "freebuds.log")
     for f in (out,):
         if os.path.exists(f):
@@ -506,6 +516,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(401, {"error": "Sai mã truy cập"})
             return self._send(200, {"config": load_buttons(),
                                     "custom": os.path.exists(LOCAL_BUTTONS_FILE)})
+        if path == "/api/monitor":
+            if not self._authorized():
+                return self._send(401, {"error": "Sai mã truy cập"})
+            return self._send(200, monitor.snapshot())
         if path == "/api/dials":
             if not self._authorized():
                 return self._send(401, {"error": "Sai mã truy cập"})
@@ -617,6 +631,7 @@ if __name__ == "__main__":
     ThreadingHTTPServer.allow_reuse_address = True
     httpd = ThreadingHTTPServer(("0.0.0.0", port), Handler)
     threading.Thread(target=updater_loop, daemon=True).start()
+    monitor.start(lambda: SETTINGS, run_freebuds if sys.platform == "darwin" else None)
     if sys.platform == "darwin":  # build sẵn FreeBudsCtl để lần bấm đầu không phải chờ
         threading.Thread(target=ensure_freebuds_built, daemon=True).start()
         threading.Thread(target=refresh_anc_state, daemon=True).start()

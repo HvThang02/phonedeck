@@ -1,7 +1,7 @@
 // FreeBudsCtl - đổi chế độ chống ồn tai nghe HUAWEI FreeBuds từ macOS.
 // Giao thức tham khảo từ OpenFreebuds (GPL-3.0): https://github.com/melianmiko/OpenFreebuds
 //
-// Dùng: FreeBudsCtl off | anc | aware | status
+// Dùng: FreeBudsCtl off | anc | aware | status | battery
 // Biến môi trường FREEBUDS_NAME: lọc theo tên tai nghe (mặc định "FreeBuds").
 import Foundation
 import IOBluetooth
@@ -121,8 +121,8 @@ func readMode(_ ch: IOBluetoothRFCOMMChannel, _ link: Link) -> UInt8? {
 
 let args = CommandLine.arguments
 let action = args.count > 1 ? args[1].lowercased() : "status"
-guard action == "status" || MODES[action] != nil else {
-    finish(false, "Dùng: FreeBudsCtl off|anc|aware|status")
+guard action == "status" || action == "battery" || MODES[action] != nil else {
+    finish(false, "Dùng: FreeBudsCtl off|anc|aware|status|battery")
 }
 
 let filter = ProcessInfo.processInfo.environment["FREEBUDS_NAME"] ?? "FreeBuds"
@@ -152,6 +152,20 @@ for chID in channels {
     }
     log("Kênh \(chID): đã mở")
     defer { ch.close() }
+
+    if action == "battery" {
+        // Pin (theo OpenFreebuds): lệnh 01 08; tham số 1 = pin chung, 2 = [trái, phải, hộp], 3 = đang sạc
+        guard let p = request(ch, link, [0x01, 0x08], [(1, []), (2, []), (3, [])], wait: [0x01, 0x08]) else {
+            log("Kênh \(chID): không trả lời pin")
+            ch.close()
+            continue
+        }
+        var s = "PIN"
+        if let g = p.params[1], let v = g.first { s += " G=\(v)" }
+        if let d = p.params[2], d.count >= 3 { s += " L=\(d[0]) R=\(d[1]) C=\(d[2])" }
+        ch.close()
+        finish(true, s)
+    }
 
     // Thử đọc chế độ hiện tại để xác nhận đúng kênh
     let before = readMode(ch, link)

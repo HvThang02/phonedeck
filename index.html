@@ -140,6 +140,37 @@
   #toast.error { border-color: #ff453a; }
   .msg { padding: 48px 24px; text-align: center; color: #8e8e93; line-height: 1.6; font-size: 14px; }
   .msg b { color: #f2f2f7; font-weight: 500; }
+  /* Trang Theo dõi */
+  .mon { display: grid; gap: 10px; padding: 12px; }
+  @media (orientation: landscape) { .mon { grid-template-columns: 1fr 1.25fr 1fr; align-items: start; } }
+  .card { background: #111113; border: 1px solid #232326; border-radius: 14px; padding: 12px 14px; }
+  .card h3 { margin: 0 0 10px; font-size: 12px; font-weight: 600; color: #8e8e93; letter-spacing: .4px;
+    text-transform: uppercase; display: flex; justify-content: space-between; }
+  .card h3 span { text-transform: none; font-weight: 500; color: #48484a; }
+  .site { border-radius: 12px; padding: 12px; margin-bottom: 8px; border: 1px solid; transition: all .3s; }
+  .site.up { background: #0b2a14; border-color: #1f8a3c; }
+  .site.down { background: #2e0d0b; border-color: #ff453a; }
+  .site .nm { font-size: 15px; font-weight: 600; }
+  .site .st { font-size: 12px; color: #c7c7cc; margin-top: 2px; font-feature-settings: "tnum"; }
+  .site .bars { display: flex; gap: 2px; margin-top: 8px; height: 14px; align-items: end; }
+  .site .bars i { flex: 1; height: 100%; border-radius: 2px; background: #30d158; opacity: .8; }
+  .site .bars i.x { background: #ff453a; }
+  .big { font-size: 34px; font-weight: 700; font-feature-settings: "tnum"; line-height: 1.1; }
+  .sub { font-size: 12px; color: #8e8e93; margin-top: 2px; }
+  .row { margin: 0 0 12px; }
+  .row:last-child { margin-bottom: 0; }
+  .row .top { display: flex; justify-content: space-between; font-size: 13px; font-weight: 500; margin-bottom: 5px; gap: 8px; }
+  .row .top b { font-feature-settings: "tnum"; }
+  .row .top small { color: #636366; font-weight: 400; }
+  .meter { height: 6px; border-radius: 3px; background: #232326; overflow: hidden; margin-top: 3px; }
+  .meter i { display: block; height: 100%; background: #f2f2f7; border-radius: 3px; }
+  .meter.warn i { background: #ff9f0a; } .meter.bad i { background: #ff453a; }
+  .mlabel { display: flex; justify-content: space-between; font-size: 11px; color: #8e8e93; margin-top: 4px; font-feature-settings: "tnum"; }
+  .chips2 { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+  .chips2 span { font-size: 12px; padding: 4px 9px; border-radius: 99px; border: 1px solid #2c2c2e; color: #c7c7cc; }
+  .chips2 span.bad { border-color: #ff453a; color: #ff6961; }
+  .chips2 span.ok { border-color: #1f8a3c; color: #30d158; }
+  .empty { font-size: 13px; color: #636366; }
 </style>
 </head>
 <body>
@@ -226,6 +257,7 @@ const ICONS = {
   const $main = document.getElementById("main");
   const $toast = document.getElementById("toast");
   let data = null;
+  const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   let page = +(localStorage.getItem("pd_page") || 0);
   let toastTimer;
 
@@ -253,6 +285,13 @@ const ICONS = {
       t.onclick = () => (editing && i === page) ? editPage(i) : go(i);
       $tabs.appendChild(t);
     });
+    if (!editing) {
+      const m = document.createElement("button");
+      m.className = "tab" + (page === data.pages.length ? " active" : "");
+      m.textContent = "Theo dõi";
+      m.onclick = () => go(data.pages.length);
+      $tabs.appendChild(m);
+    }
     if (editing) {
       const add = document.createElement("button");
       add.className = "tab add";
@@ -272,6 +311,7 @@ const ICONS = {
   }
 
   function renderPage() {
+    if (page === data.pages.length && !editing) return renderMonitor(true);
     $main.innerHTML = "";
     const p = data.pages[page];
     const grid = document.createElement("div");
@@ -346,7 +386,7 @@ const ICONS = {
   }
 
   function go(i) {
-    if (!data || i < 0 || i >= data.pages.length) return;
+    if (!data || i < 0 || i > data.pages.length || (editing && i === data.pages.length)) return;
     page = i;
     localStorage.setItem("pd_page", i);
     renderTabs(true);
@@ -380,7 +420,6 @@ const ICONS = {
     ["freebuds", "Chế độ tai nghe", "off, aware hoặc anc"],
     ["update", "Cập nhật PhoneDeck", "Không cần giá trị"],
   ];
-  const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
   async function toggleEdit() {
     if (!editing) {
@@ -388,6 +427,7 @@ const ICONS = {
       catch (e) { toast("Không tải được cấu hình: " + e.message, true); return; }
     }
     editing = !editing;
+    if (editing && page === data.pages.length) page = 0;
     document.body.classList.toggle("editing", editing);
     renderTabs(true);
     renderPage();
@@ -673,6 +713,68 @@ const ICONS = {
     el.addEventListener("pointercancel", end);
   }
 
+
+  // ------------------------------------------------ trang Theo dõi
+  let mon = null;
+  function left(ts) {
+    if (!ts) return "";
+    let s = Math.max(0, ts - Date.now() / 1000);
+    const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+    return d ? `${d} ngày ${h} giờ` : h ? `${h} giờ ${m} phút` : `${m} phút`;
+  }
+  function ago(ts) { const s = Math.round(Date.now() / 1000 - ts); return s < 60 ? `${s}s trước` : `${Math.round(s / 60)} phút trước`; }
+  function meter(v) {
+    if (v == null) return "";
+    const cls = v >= 90 ? "bad" : v >= 75 ? "warn" : "";
+    return `<div class="meter ${cls}"><i style="width:${Math.min(100, v)}%"></i></div>`;
+  }
+  function renderMonitor(fresh) {
+    if (page !== data.pages.length || editing) return;
+    if (fresh || !mon) { if (!mon) $main.innerHTML = `<div class="msg">Đang tải…</div>`; if (fresh) pollMonitor(); if (!mon) return; }
+    const m = mon;
+    // Web
+    let web = `<div class="card"><h3>Website <span>${m.sites.length ? ago(m.sites[0].checked) : ""}</span></h3>`;
+    if (!m.sites.length) web += `<div class="empty">Đang kiểm tra…</div>`;
+    for (const x of m.sites) {
+      web += `<div class="site ${x.ok ? "up" : "down"}"><div class="nm">${x.ok ? "● " : "✕ "}${esc(x.name)}</div>
+        <div class="st">${x.ok ? `Đang chạy · ${x.ms} ms` : `SẬP · ${esc(x.status ? "HTTP " + x.status : x.error || "không phản hồi")}`}</div>
+        <div class="bars">${x.history.map(h => `<i class="${h ? "" : "x"}"></i>`).join("")}</div></div>`;
+    }
+    const t = m.traffic;
+    if (t && t.kind === "visitors") web += `<div class="big">${t.value}</div><div class="sub">người đang xem</div>`;
+    else if (t) web += `<div class="big">${t.per_min ?? "…"}</div><div class="sub">lượt tải / phút qua Cloudflare Tunnel · ${t.concurrent} đang xử lý</div>`;
+    else web += `<div class="sub">Chưa có số lượt truy cập</div>`;
+    web += `</div>`;
+    // AI
+    let ai = `<div class="card"><h3>Usage AI</h3>`;
+    if (!m.usage.length) ai += `<div class="empty">Chưa đọc được usage từ Jarvis Studio</div>`;
+    for (const u of m.usage) {
+      ai += `<div class="row"><div class="top"><span>${esc(u.login)}</span><small>${u.t ? ago(u.t) : ""}</small></div>
+        <div class="mlabel"><span>Phiên</span><b>${u.session ?? "–"}%</b></div>${meter(u.session)}
+        <div class="mlabel"><span>Tuần · reset sau ${left(u.weekReset)}</span><b>${u.week ?? "–"}%</b></div>${meter(u.week)}</div>`;
+    }
+    ai += `<div class="chips2">${m.providers.map(p => p.blocked
+      ? `<span class="bad">${p.name}: hết lượt, còn ${left(p.until)}</span>` : `<span class="ok">${p.name}: dùng được</span>`).join("")}</div></div>`;
+    // Pin
+    let bat = `<div class="card"><h3>Pin thiết bị</h3>`;
+    if (!m.battery.length) bat += `<div class="empty">Không có thiết bị nào báo pin cho Mac</div>`;
+    for (const b of m.battery) {
+      const parts = Object.entries(b.parts || {}).map(([k, v]) => `${k} ${v}%`).join(" · ");
+      const low = b.pct != null && b.pct <= 20;
+      bat += `<div class="row"><div class="top"><span>${esc(b.name)}</span><b style="${low ? "color:#ff453a" : ""}">${b.pct ?? "–"}%</b></div>
+        ${b.pct != null ? `<div class="meter ${low ? "bad" : ""}"><i style="width:${b.pct}%"></i></div>` : ""}
+        ${parts ? `<div class="mlabel"><span>${parts}</span></div>` : ""}</div>`;
+    }
+    bat += `</div>`;
+    const top = $main.scrollTop;
+    $main.innerHTML = `<div class="mon">${web}${ai}${bat}</div>`;
+    $main.scrollTop = top;
+  }
+  async function pollMonitor() {
+    try { mon = await api("/api/monitor"); renderMonitor(false); } catch (e) { /* giữ số cũ */ }
+  }
+  setInterval(() => { if (!document.hidden && data && page === data.pages.length && !editing) pollMonitor(); }, 5000);
+
   async function load() {
     if (!token) {
       $main.innerHTML = `<div class="msg">Thiếu mã truy cập.<br>Hãy mở đúng địa chỉ mà <b>server.py</b> in ra trên Mac (có đuôi <b>?t=…</b>).</div>`;
@@ -684,7 +786,7 @@ const ICONS = {
       if (data && fresh.version !== data.version) { location.reload(); return; }
       const changed = JSON.stringify(fresh) !== JSON.stringify(data);
       data = fresh;
-      if (page >= data.pages.length) page = 0;
+      if (page > data.pages.length || (editing && page === data.pages.length)) page = 0;
       renderTabs(true);
       if (changed) renderPage();
       renderDials();
