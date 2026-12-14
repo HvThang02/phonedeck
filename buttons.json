@@ -98,7 +98,7 @@
           "label": "Reset Bluetooth",
           "icon": "bluetooth",
           "type": "shell",
-          "value": "nohup osascript -e 'do shell script \"rm -f /Library/Preferences/com.apple.Bluetooth.plist; pkill bluetoothd\" with administrator privileges' >/dev/null 2>&1 &\necho \"Nhập mật khẩu trên Mac. Xong thì restart máy rồi ghép đôi lại thiết bị.\""
+          "value": "if sudo -n /bin/rm -f /Library/Preferences/com.apple.Bluetooth.plist 2>/dev/null; then\n  sudo -n /usr/bin/pkill bluetoothd\n  echo \"Đã reset Bluetooth. Restart máy rồi ghép đôi lại thiết bị.\"\nelse\n  nohup osascript -e 'do shell script \"rm -f /Library/Preferences/com.apple.Bluetooth.plist; pkill bluetoothd\" with administrator privileges' >/dev/null 2>&1 &\n  echo \"Nhập mật khẩu trên Mac (chạy tools/setup_sudo.sh một lần để khỏi phải nhập)\"\nfi"
         },
         {
           "label": "Xem log",
