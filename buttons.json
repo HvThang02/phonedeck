@@ -17,12 +17,6 @@
           "value": "\"$HOME/phonedeck/tools/zalo_call.sh\" left"
         },
         {
-          "label": "Dò Zalo",
-          "icon": "search",
-          "type": "shell",
-          "value": "nohup \"$HOME/phonedeck/tools/zalo_dump.sh\" >/dev/null 2>&1 &\necho \"Đang dò Zalo… đợi ~1 phút rồi xem zalo-dump.txt\""
-        },
-        {
           "label": "Giảm âm",
           "icon": "volume-1",
           "type": "applescript",
@@ -93,23 +87,6 @@
           "icon": "lock",
           "type": "keys",
           "value": "ctrl+cmd+q"
-        },
-        {
-          "label": "Reset Bluetooth",
-          "icon": "bluetooth",
-          "type": "shell",
-          "value": "if sudo -n /bin/rm -f /Library/Preferences/com.apple.Bluetooth.plist 2>/dev/null; then\n  sudo -n /usr/bin/pkill bluetoothd\n  echo \"Đã reset Bluetooth. Restart máy rồi ghép đôi lại thiết bị.\"\nelse\n  nohup osascript -e 'do shell script \"rm -f /Library/Preferences/com.apple.Bluetooth.plist; pkill bluetoothd\" with administrator privileges' >/dev/null 2>&1 &\n  echo \"Nhập mật khẩu trên Mac (chạy tools/setup_sudo.sh một lần để khỏi phải nhập)\"\nfi"
-        },
-        {
-          "label": "Xem log",
-          "icon": "file-text",
-          "type": "phone",
-          "value": "/log"
-        },
-        {
-          "label": "Cập nhật",
-          "icon": "refresh",
-          "type": "update"
         }
       ]
     },
@@ -389,6 +366,34 @@
           "icon": "redo",
           "type": "keys",
           "value": "cmd+shift+z"
+        }
+      ]
+    },
+    {
+      "name": "Công cụ",
+      "buttons": [
+        {
+          "label": "Cập nhật",
+          "icon": "refresh",
+          "type": "update"
+        },
+        {
+          "label": "Xem log",
+          "icon": "file-text",
+          "type": "phone",
+          "value": "/log"
+        },
+        {
+          "label": "Dò Zalo",
+          "icon": "search",
+          "type": "shell",
+          "value": "nohup \"$HOME/phonedeck/tools/zalo_dump.sh\" >/dev/null 2>&1 &\necho \"Đang dò Zalo… đợi ~1 phút rồi xem zalo-dump.txt\""
+        },
+        {
+          "label": "Reset Bluetooth",
+          "icon": "bluetooth",
+          "type": "shell",
+          "value": "if sudo -n /bin/rm -f /Library/Preferences/com.apple.Bluetooth.plist 2>/dev/null; then\n  sudo -n /usr/bin/pkill bluetoothd\n  echo \"Đã reset Bluetooth. Restart máy rồi ghép đôi lại thiết bị.\"\nelse\n  nohup osascript -e 'do shell script \"rm -f /Library/Preferences/com.apple.Bluetooth.plist; pkill bluetoothd\" with administrator privileges' >/dev/null 2>&1 &\n  echo \"Nhập mật khẩu trên Mac (chạy tools/setup_sudo.sh một lần để khỏi phải nhập)\"\nfi"
         }
       ]
     }
