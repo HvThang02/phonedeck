@@ -28,7 +28,10 @@ PL
 build >&2 || { echo "Không build được PhoneDeckHelper"; exit 1; }
 [ "$1" = "--build" ] && exit 0
 OUT=$(mktemp)
-open -W -n -g "$APP" --stdout "$OUT" --stderr "$OUT" --args "$@"
+open -W -n -g "$APP" --stdout "$OUT" --stderr "$OUT" --args "$@" 2>/dev/null
+# "open -W" đôi khi trả về sớm khi app chạy quá nhanh -> chờ app ghi kết quả (tối đa 5s)
+for _ in $(seq 50); do [ -s "$OUT" ] && break; sleep 0.1; done
+sleep 0.05
 cat "$OUT"
 grep -q "^OK" "$OUT"; RC=$?
 rm -f "$OUT"
