@@ -207,10 +207,10 @@
           "value": "https://github.com"
         },
         {
-          "label": "Terminal",
+          "label": "iTerm2",
           "icon": "terminal",
           "type": "app",
-          "value": "Terminal"
+          "value": "iTerm"
         },
         {
           "label": "DevTools",
@@ -238,7 +238,7 @@
           "icon": "eraser",
           "type": "keys",
           "value": "cmd+k",
-          "app": "Terminal"
+          "app": "iTerm"
         }
       ]
     },
