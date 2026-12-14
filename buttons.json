@@ -1,5 +1,5 @@
 {
-  "defaults_rev": 3,
+  "defaults_rev": 4,
   "columns": 4,
   "pages": [
     {
@@ -96,6 +96,14 @@
           "value": "nohup /usr/bin/python3 \"$HOME/phonedeck/tools/jarvis_shutdown.py\" >/dev/null 2>&1 & echo \"Đã nhắn Jarvis, chờ báo xong sẽ tắt máy\"",
           "confirm": "Nhắn Jarvis dừng hết task rồi tắt máy?",
           "since": 3
+        },
+        {
+          "label": "Khởi động lại",
+          "icon": "rotate-cw",
+          "type": "shell",
+          "since": 4,
+          "confirm": "Nhắn Jarvis dừng hết task rồi khởi động lại máy?",
+          "value": "nohup /usr/bin/python3 \"$HOME/phonedeck/tools/jarvis_shutdown.py\" --restart >/dev/null 2>&1 & echo \"Đã nhắn Jarvis, chờ báo xong sẽ khởi động lại\""
         }
       ]
     },

@@ -6,6 +6,7 @@ Gửi tin qua POST /notify/v1 của Jarvis Studio (cổng "Nhắn Bot từ scrip
 
   python3 jarvis_shutdown.py            # nhắn, chờ, rồi tắt máy
   python3 jarvis_shutdown.py --dry-run  # như trên nhưng KHÔNG tắt máy (để thử)
+  python3 jarvis_shutdown.py --restart  # khởi động lại thay vì tắt máy
 
 Cấu hình thêm trong ~/phonedeck/settings.json (không bắt buộc):
   "jarvis_name": "Jarvis"      tên Bot trong Jarvis Studio
@@ -30,6 +31,9 @@ DATA = os.path.join(HOME, "Library", "Application Support", "Claude Bot")
 TOKEN_FILE = os.path.join(HOME, ".config", "claude-bot", "notify-token")
 MARKER = "JARVIS_OK_TAT_MAY"
 DRY = "--dry-run" in sys.argv
+RESTART = "--restart" in sys.argv          # khởi động lại thay vì tắt máy
+ACT = "khởi động lại máy" if RESTART else "tắt máy"
+ACT_UP = "KHỞI ĐỘNG LẠI MÁY" if RESTART else "TẮT MÁY"
 
 
 def log(msg):
@@ -99,20 +103,20 @@ def main():
 
 
 def run(name, timeout, on_timeout):
-    log(f"=== Bắt đầu{' (THỬ, không tắt máy)' if DRY else ''}: nhắn {name}")
+    log(f"=== Bắt đầu{f' (THỬ, không {ACT})' if DRY else ''}: nhắn {name}")
     try:
         token = open(TOKEN_FILE, encoding="utf-8").read().strip()
     except OSError:
         log(f"LỖI: không đọc được {TOKEN_FILE}. Jarvis Studio có đang chạy không?")
-        notify_mac("Không nhắn được Jarvis — chưa tắt máy")
+        notify_mac(f"Không nhắn được Jarvis — chưa {ACT}")
         return 1
 
     # Ghi nhớ vị trí cuối của mọi transcript, chỉ đọc phần mới sau khi gửi
     offsets = {p: os.path.getsize(p) for p in transcripts()}
 
-    text = (f"[PhoneDeck] Mình vừa bấm nút TẮT MÁY trên điện thoại. "
+    text = (f"[PhoneDeck] Mình vừa bấm nút {ACT_UP} trên điện thoại. "
             f"Jarvis hãy dừng hết mọi task và agent đang chạy (lưu lại tiến độ cần thiết để lần sau làm tiếp). "
-            f"Khi đã dừng hết và có thể tắt máy an toàn, hãy trả lời một dòng có đúng mã: "
+            f"Khi đã dừng hết và có thể {ACT} an toàn, hãy trả lời một dòng có đúng mã: "
             f"{MARKER} . Nếu có việc không thể dừng, hãy nói rõ và KHÔNG gửi mã đó.")
     port = coordinator_port()
     req = urllib.request.Request(
@@ -125,14 +129,14 @@ def run(name, timeout, on_timeout):
             log(f"Đã gửi (HTTP {r.status}): {r.read().decode('utf-8', 'replace')[:300]}")
     except urllib.error.HTTPError as e:
         log(f"LỖI gửi tin: HTTP {e.code} {e.read().decode('utf-8', 'replace')[:300]}")
-        notify_mac("Jarvis không nhận tin — chưa tắt máy")
+        notify_mac(f"Jarvis không nhận tin — chưa {ACT}")
         return 1
     except Exception as e:  # noqa: BLE001
         log(f"LỖI gửi tin tới cổng {port}: {e}")
-        notify_mac("Không kết nối được Jarvis Studio — chưa tắt máy")
+        notify_mac(f"Không kết nối được Jarvis Studio — chưa {ACT}")
         return 1
 
-    notify_mac("Đã nhắn Jarvis dừng task, chờ Jarvis báo xong sẽ tắt máy")
+    notify_mac(f"Đã nhắn Jarvis dừng task, chờ Jarvis báo xong sẽ {ACT}")
     deadline = time.time() + timeout
     while time.time() < deadline:
         time.sleep(3)
@@ -155,17 +159,18 @@ def run(name, timeout, on_timeout):
     log(f"Hết {int(timeout / 60)} phút mà Jarvis chưa báo xong.")
     if on_timeout == "shutdown":
         return shutdown()
-    notify_mac("Jarvis chưa báo dừng xong — KHÔNG tắt máy")
+    notify_mac(f"Jarvis chưa báo dừng xong — KHÔNG {ACT}")
     return 2
 
 
 def shutdown():
     if DRY:
-        log("THỬ: tới đây sẽ tắt máy (không tắt vì --dry-run).")
-        notify_mac("Thử xong: Jarvis đã báo, lẽ ra sẽ tắt máy")
+        log(f"THỬ: tới đây sẽ {ACT} (không làm vì --dry-run).")
+        notify_mac(f"Thử xong: Jarvis đã báo, lẽ ra sẽ {ACT}")
         return 0
-    log("Tắt máy.")
-    subprocess.run(["osascript", "-e", 'tell application "System Events" to shut down'], timeout=30)
+    log(ACT.capitalize() + ".")
+    cmd = "restart" if RESTART else "shut down"
+    subprocess.run(["osascript", "-e", f'tell application "System Events" to {cmd}'], timeout=30)
     return 0
 
 
