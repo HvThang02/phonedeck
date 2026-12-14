@@ -18,7 +18,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 BASE = os.path.dirname(os.path.abspath(__file__))
-BUTTONS_FILE = os.path.join(BASE, "buttons.json")
+BUTTONS_FILE = os.path.join(BASE, "buttons.json")            # mặc định (theo GitHub)
+LOCAL_BUTTONS_FILE = os.path.join(BASE, "buttons.local.json")  # bản bạn tự sửa trên iPhone
 SETTINGS_FILE = os.path.join(BASE, "settings.json")
 STATIC = {
     "/": ("index.html", "text/html; charset=utf-8"),
@@ -48,8 +49,32 @@ def load_settings():
 
 
 def load_buttons():
-    with open(BUTTONS_FILE, encoding="utf-8") as f:
+    fp = LOCAL_BUTTONS_FILE if os.path.exists(LOCAL_BUTTONS_FILE) else BUTTONS_FILE
+    with open(fp, encoding="utf-8") as f:
         return json.load(f)
+
+
+BUTTON_TYPES = {"keys", "app", "url", "phone", "shell", "applescript", "shortcut", "freebuds", "update"}
+
+
+def save_local_buttons(cfg):
+    """Kiểm tra rồi lưu cấu hình tự sửa. Báo ValueError nếu sai."""
+    if not isinstance(cfg, dict) or not isinstance(cfg.get("pages"), list) or not cfg["pages"]:
+        raise ValueError("Cần ít nhất một trang")
+    for p in cfg["pages"]:
+        if not isinstance(p, dict) or not str(p.get("name", "")).strip():
+            raise ValueError("Trang thiếu tên")
+        if not isinstance(p.get("buttons"), list):
+            raise ValueError(f"Trang {p.get('name')} thiếu danh sách nút")
+        for b in p["buttons"]:
+            if not isinstance(b, dict) or b.get("type") not in BUTTON_TYPES:
+                raise ValueError(f"Nút {b.get('label', '?')}: loại không hợp lệ")
+            if b["type"] == "keys":
+                keys_to_applescript(b.get("value", ""))
+    tmp = LOCAL_BUTTONS_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(cfg, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, LOCAL_BUTTONS_FILE)
 
 
 def find_button(button_id):
@@ -446,6 +471,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(404, {"error": "not found"})
             with open(fp, "rb") as f:
                 return self._send(200, f.read(), ctype)
+        if path == "/api/config":
+            if not self._authorized():
+                return self._send(401, {"error": "Sai mã truy cập"})
+            return self._send(200, {"config": load_buttons(),
+                                    "custom": os.path.exists(LOCAL_BUTTONS_FILE)})
         if path == "/api/dials":
             if not self._authorized():
                 return self._send(401, {"error": "Sai mã truy cập"})
@@ -485,6 +515,19 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path
+        if path in ("/api/config", "/api/config/reset"):
+            if not self._authorized():
+                return self._send(401, {"error": "Sai mã truy cập"})
+            try:
+                if path.endswith("reset"):
+                    if os.path.exists(LOCAL_BUTTONS_FILE):
+                        os.replace(LOCAL_BUTTONS_FILE, LOCAL_BUTTONS_FILE + ".bak")
+                    return self._send(200, {"ok": True, "message": "Đã khôi phục mặc định"})
+                length = int(self.headers.get("Content-Length", "0") or 0)
+                save_local_buttons(json.loads(self.rfile.read(length) or b"{}"))
+                return self._send(200, {"ok": True, "message": "Đã lưu"})
+            except (ValueError, json.JSONDecodeError) as e:
+                return self._send(400, {"ok": False, "error": str(e)})
         if path == "/api/dial":
             if not self._authorized():
                 return self._send(401, {"error": "Sai mã truy cập"})

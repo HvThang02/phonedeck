@@ -95,6 +95,43 @@
       text-overflow: ellipsis; display: block; }
     .grid.compact .btn .hint { font-size: 9.5px; }
   }
+  /* Chế độ chỉnh sửa */
+  .edit-toggle { flex: 0 0 auto; background: none; border: 1px solid #2c2c2e; color: #f2f2f7;
+    border-radius: 999px; padding: 4px 12px; font: inherit; font-size: 13px; margin-left: auto; }
+  .edit-toggle.on { background: #f2f2f7; color: #000; }
+  .tab.add { color: #8e8e93; }
+  body.editing .btn { border-style: dashed; border-color: #48484a; }
+  body.editing .btn.add-tile { color: #8e8e93; }
+  body.editing .tab.active::after { content: " ✎"; font-size: 12px; color: #8e8e93; }
+  #sheet { position: fixed; inset: 0; z-index: 20; display: none; background: rgba(0,0,0,.6);
+    align-items: flex-end; justify-content: center; }
+  #sheet.show { display: flex; }
+  #sheet .panel { width: 100%; max-width: 560px; max-height: 92vh; overflow-y: auto; background: #111113;
+    border: 1px solid #2c2c2e; border-bottom: 0; border-radius: 18px 18px 0 0;
+    padding: 16px 16px calc(env(safe-area-inset-bottom) + 16px); -webkit-user-select: text; user-select: text; }
+  @media (orientation: landscape) { #sheet { align-items: center; } #sheet .panel { border-radius: 18px; border-bottom: 1px solid #2c2c2e; max-height: 96vh; } }
+  #sheet h3 { margin: 0 0 12px; font-size: 16px; font-weight: 600; }
+  #sheet label { display: block; font-size: 12px; color: #8e8e93; margin: 12px 0 6px; }
+  #sheet input, #sheet select, #sheet textarea { width: 100%; background: #000; color: #f2f2f7;
+    border: 1px solid #2c2c2e; border-radius: 10px; padding: 10px 12px; font: inherit; font-size: 16px; }
+  #sheet textarea { min-height: 90px; font-family: ui-monospace, monospace; font-size: 13px; }
+  #sheet .hint2 { font-size: 11.5px; color: #636366; margin-top: 6px; line-height: 1.4; }
+  #sheet .icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 6px;
+    max-height: 150px; overflow-y: auto; }
+  #sheet .icons button { aspect-ratio: 1; background: #000; border: 1px solid #2c2c2e; border-radius: 10px;
+    color: #aeaeb2; display: flex; align-items: center; justify-content: center; padding: 0; }
+  #sheet .icons button.on { border-color: #f2f2f7; color: #fff; background: #2c2c2e; }
+  #sheet .icons svg, #sheet .chips svg { width: 20px; height: 20px; stroke: currentColor; fill: none;
+    stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  #sheet .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  #sheet .chips button { background: #1c1c1e; border: 1px solid #2c2c2e; color: #f2f2f7; border-radius: 8px;
+    padding: 6px 12px; font: inherit; font-size: 15px; }
+  #sheet .chips button.on { background: #f2f2f7; color: #000; }
+  #sheet .row { display: flex; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
+  #sheet .row button { flex: 1; min-width: 80px; padding: 12px; border-radius: 12px; border: 1px solid #2c2c2e;
+    background: #1c1c1e; color: #f2f2f7; font: inherit; font-size: 15px; }
+  #sheet .row button.primary { background: #f2f2f7; color: #000; border-color: #f2f2f7; font-weight: 600; }
+  #sheet .row button.danger { color: #ff453a; }
   #toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 16px);
     transform: translate(-50%, 100px); background: #1c1c1e; border: 1px solid #2c2c2e; color: #f2f2f7;
     padding: 9px 14px; border-radius: 10px; font-size: 13px; max-width: 90vw; text-align: center;
@@ -110,6 +147,7 @@
 <main id="main"><div class="msg">Đang kết nối…</div></main>
 <section id="dials"></section>
 <div id="toast"></div>
+<div id="sheet"><div class="panel"></div></div>
 <script>
 // Icon nét mảnh, 24x24. Đặt "icon" trong buttons.json bằng tên dưới đây.
 const ICONS = {
@@ -211,11 +249,24 @@ const ICONS = {
       const t = document.createElement("button");
       t.className = "tab" + (i === page ? " active" : "");
       t.textContent = p.name;
-      t.onclick = () => go(i);
+      t.onclick = () => (editing && i === page) ? editPage(i) : go(i);
       $tabs.appendChild(t);
     });
+    if (editing) {
+      const add = document.createElement("button");
+      add.className = "tab add";
+      add.textContent = "+ Trang";
+      add.onclick = () => editPage(-1);
+      $tabs.appendChild(add);
+    }
+    const ed = document.createElement("button");
+    ed.className = "edit-toggle" + (editing ? " on" : "");
+    ed.textContent = editing ? "Xong" : "Sửa";
+    ed.onclick = toggleEdit;
+    $tabs.appendChild(ed);
     const dot = document.createElement("span");
     dot.className = "dot" + (online ? "" : " off");
+    dot.style.marginLeft = "10px";
     $tabs.appendChild(dot);
   }
 
@@ -224,7 +275,7 @@ const ICONS = {
     const p = data.pages[page];
     const grid = document.createElement("div");
     grid.className = "grid";
-    const n = p.buttons.length;
+    const n = p.buttons.length + (editing ? 1 : 0);
     let cols = data.columns, tileH = null;
     if (innerWidth > innerHeight) {
       // Ngang: chọn số cột nhỏ nhất mà cả trang vẫn vừa chiều cao (nút to nhất có thể)
@@ -242,7 +293,7 @@ const ICONS = {
     }
     grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
     if (tileH && tileH < 95) grid.classList.add("compact");
-    p.buttons.forEach(b => {
+    p.buttons.forEach((b, idx) => {
       const el = document.createElement("button");
       el.className = "btn";
       if (tileH) el.style.height = tileH + "px";
@@ -259,9 +310,17 @@ const ICONS = {
       el.addEventListener("mousedown", down);
       el.addEventListener("mouseup", up);
       el.addEventListener("mouseleave", up);
-      el.addEventListener("click", () => press(b, el));
+      el.addEventListener("click", () => editing ? editButton(page, idx) : press(b, el));
       grid.appendChild(el);
     });
+    if (editing) {
+      const add = document.createElement("button");
+      add.className = "btn add-tile";
+      if (tileH) add.style.height = tileH + "px";
+      add.innerHTML = `<svg viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></svg><span class="label">Thêm nút</span>`;
+      add.onclick = () => editButton(page, -1);
+      grid.appendChild(add);
+    }
     $main.appendChild(grid);
   }
 
@@ -303,6 +362,185 @@ const ICONS = {
     if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5) go(page + (dx < 0 ? 1 : -1));
     sx = null;
   });
+
+
+  // ------------------------------------------------ chỉnh sửa trên iPhone
+  let editing = false, cfg = null;
+  const $sheet = document.getElementById("sheet");
+  const $panel = $sheet.querySelector(".panel");
+  const TYPES = [
+    ["keys", "Phím tắt", "Ví dụ: cmd+shift+p, ctrl+`, f12, cmd+space"],
+    ["app", "Mở app trên Mac", "Tên app đúng như trong thư mục Applications, ví dụ: Brave Browser, Figma"],
+    ["url", "Mở link trên Mac", "Link mở bằng trình duyệt mặc định, ví dụ: https://github.com"],
+    ["phone", "Mở link trên iPhone", "Link mở ngay trên iPhone, ví dụ: https://…"],
+    ["shell", "Lệnh Terminal", "Lệnh chạy bằng zsh trên Mac, ví dụ: open ~/Downloads"],
+    ["applescript", "AppleScript", "Ví dụ: set volume output volume 50"],
+    ["shortcut", "Phím tắt Shortcuts", "Tên một phím tắt trong app Shortcuts trên Mac"],
+    ["freebuds", "Chế độ tai nghe", "off, aware hoặc anc"],
+    ["update", "Cập nhật PhoneDeck", "Không cần giá trị"],
+  ];
+  const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+  async function toggleEdit() {
+    if (!editing) {
+      try { cfg = (await api("/api/config")).config; }
+      catch (e) { toast("Không tải được cấu hình: " + e.message, true); return; }
+    }
+    editing = !editing;
+    document.body.classList.toggle("editing", editing);
+    renderTabs(true);
+    renderPage();
+    if (editing) toast("Chạm vào nút để sửa. Chạm tên trang để sửa trang.");
+  }
+
+  async function saveCfg(msg) {
+    try {
+      await api("/api/config", { method: "POST", body: JSON.stringify(cfg) });
+      closeSheet();
+      data = null;          // ép vẽ lại
+      await load();
+      if (msg) toast(msg);
+    } catch (e) { toast("Không lưu được: " + e.message, true); }
+  }
+
+  function openSheet(html) { $panel.innerHTML = html; $sheet.classList.add("show"); $panel.scrollTop = 0; }
+  function closeSheet() { $sheet.classList.remove("show"); $panel.innerHTML = ""; }
+  $sheet.addEventListener("click", e => { if (e.target === $sheet) closeSheet(); });
+
+  function editButton(pi, bi) {
+    const isNew = bi < 0;
+    const b = isNew ? { label: "", icon: "dot", type: "keys", value: "" } : JSON.parse(JSON.stringify(cfg.pages[pi].buttons[bi]));
+    const iconBtns = Object.keys(ICONS).map(k =>
+      `<button type="button" data-icon="${k}" class="${k === b.icon ? "on" : ""}"><svg viewBox="0 0 24 24">${ICONS[k]}</svg></button>`).join("");
+    const typeOpts = TYPES.map(([k, n]) => `<option value="${k}" ${k === b.type ? "selected" : ""}>${n}</option>`).join("");
+    openSheet(`
+      <h3>${isNew ? "Thêm nút" : "Sửa nút"}</h3>
+      <label>Tên nút</label><input id="f-label" value="${esc(b.label)}" placeholder="Ví dụ: Mở Figma">
+      <label>Icon</label><div class="icons">${iconBtns}</div>
+      <label>Loại nút</label><select id="f-type">${typeOpts}</select>
+      <label id="f-vlabel">Giá trị</label>
+      <div id="f-vwrap"></div>
+      <div class="hint2" id="f-hint"></div>
+      <div id="f-appwrap"><label>Đưa app này lên trước khi gửi phím (tuỳ chọn)</label>
+        <input id="f-app" value="${esc(b.app || "")}" placeholder="Để trống = dùng app của trang / app đang mở"></div>
+      <div class="row">
+        ${isNew ? "" : `<button type="button" id="f-left">←</button><button type="button" id="f-right">→</button>`}
+        ${isNew ? "" : `<button type="button" id="f-del" class="danger">Xoá</button>`}
+      </div>
+      <div class="row"><button type="button" id="f-cancel">Huỷ</button><button type="button" id="f-save" class="primary">Lưu</button></div>`);
+    let icon = b.icon;
+    $panel.querySelectorAll("[data-icon]").forEach(x => x.onclick = () => {
+      $panel.querySelectorAll("[data-icon]").forEach(y => y.classList.remove("on"));
+      x.classList.add("on"); icon = x.dataset.icon;
+    });
+    const $type = $panel.querySelector("#f-type");
+    const renderValue = (keep) => {
+      const t = $type.value, prev = keep ?? ($panel.querySelector("#f-value") || {}).value ?? "";
+      const long = ["shell", "applescript"].includes(t);
+      $panel.querySelector("#f-vwrap").innerHTML = t === "update" ? "" :
+        (long ? `<textarea id="f-value"></textarea>` : `<input id="f-value" autocapitalize="off" autocorrect="off">`) +
+        (t === "keys" ? `<div class="chips">${["cmd", "shift", "opt", "ctrl"].map(m =>
+          `<button type="button" data-mod="${m}">${{ cmd: "⌘", shift: "⇧", opt: "⌥", ctrl: "⌃" }[m]} ${m}</button>`).join("")}</div>` : "") +
+        (t === "freebuds" ? `<div class="chips">${["off", "aware", "anc"].map(m => `<button type="button" data-val="${m}">${m}</button>`).join("")}</div>` : "");
+      const $v = $panel.querySelector("#f-value");
+      if ($v) $v.value = prev;
+      $panel.querySelector("#f-hint").textContent = (TYPES.find(x => x[0] === t) || [])[2] || "";
+      $panel.querySelector("#f-vlabel").style.display = t === "update" ? "none" : "";
+      $panel.querySelector("#f-appwrap").style.display = t === "keys" ? "" : "none";
+      // chip phím bổ trợ: bật/tắt trong tổ hợp
+      const syncChips = () => {
+        const parts = ($v?.value || "").toLowerCase().split("+");
+        $panel.querySelectorAll("[data-mod]").forEach(c => c.classList.toggle("on", parts.slice(0, -1).includes(c.dataset.mod)));
+      };
+      $panel.querySelectorAll("[data-mod]").forEach(c => c.onclick = () => {
+        let parts = $v.value.toLowerCase().split("+").filter(Boolean);
+        const key = parts.length && !["cmd", "shift", "opt", "ctrl"].includes(parts[parts.length - 1]) ? parts.pop() : "";
+        parts = parts.includes(c.dataset.mod) ? parts.filter(x => x !== c.dataset.mod) : [...parts, c.dataset.mod];
+        const order = ["ctrl", "opt", "shift", "cmd"];
+        parts.sort((a, z) => order.indexOf(a) - order.indexOf(z));
+        $v.value = [...parts, key].filter(Boolean).join("+") + (key ? "" : "+");
+        syncChips(); $v.focus();
+      });
+      $panel.querySelectorAll("[data-val]").forEach(c => c.onclick = () => { $v.value = c.dataset.val; });
+      if ($v) $v.oninput = syncChips;
+      syncChips();
+    };
+    renderValue(b.value || "");
+    $type.onchange = () => renderValue();
+    $panel.querySelector("#f-cancel").onclick = closeSheet;
+    const list = () => cfg.pages[pi].buttons;
+    if (!isNew) {
+      $panel.querySelector("#f-del").onclick = () => {
+        if (!confirm(`Xoá nút "${b.label}"?`)) return;
+        list().splice(bi, 1); saveCfg("Đã xoá");
+      };
+      const move = d => {
+        const j = bi + d; if (j < 0 || j >= list().length) return;
+        const [x] = list().splice(bi, 1); list().splice(j, 0, x); saveCfg("Đã di chuyển");
+      };
+      $panel.querySelector("#f-left").onclick = () => move(-1);
+      $panel.querySelector("#f-right").onclick = () => move(1);
+    }
+    $panel.querySelector("#f-save").onclick = () => {
+      const nb = { ...b };
+      nb.label = $panel.querySelector("#f-label").value.trim();
+      nb.icon = icon; nb.type = $type.value;
+      const $v = $panel.querySelector("#f-value");
+      nb.value = $v ? $v.value.trim().replace(/\+$/, "") : "";
+      const app = $panel.querySelector("#f-app").value.trim();
+      if (nb.type === "keys" && app) nb.app = app; else delete nb.app;
+      if (!nb.label) { toast("Nhập tên nút", true); return; }
+      if (nb.type !== "update" && !nb.value) { toast("Nhập giá trị", true); return; }
+      if (isNew) list().push(nb); else list()[bi] = nb;
+      saveCfg(isNew ? "Đã thêm nút" : "Đã lưu");
+    };
+  }
+
+  function editPage(pi) {
+    const isNew = pi < 0;
+    const p = isNew ? { name: "", buttons: [] } : cfg.pages[pi];
+    openSheet(`
+      <h3>${isNew ? "Thêm trang" : "Sửa trang"}</h3>
+      <label>Tên trang</label><input id="p-name" value="${esc(p.name)}" placeholder="Ví dụ: Photoshop">
+      <label>App của trang (tuỳ chọn)</label>
+      <input id="p-app" value="${esc(p.app || "")}" placeholder="Ví dụ: Figma">
+      <div class="hint2">Nếu đặt, các nút phím tắt trong trang sẽ đưa app này lên trước rồi mới gửi phím.</div>
+      ${isNew ? "" : `<div class="row"><button type="button" id="p-left">← Dời trái</button><button type="button" id="p-right">Dời phải →</button></div>
+      <div class="row"><button type="button" id="p-del" class="danger">Xoá trang</button><button type="button" id="p-reset" class="danger">Khôi phục mặc định</button></div>`}
+      <div class="row"><button type="button" id="p-cancel">Huỷ</button><button type="button" id="p-save" class="primary">Lưu</button></div>`);
+    $panel.querySelector("#p-cancel").onclick = closeSheet;
+    $panel.querySelector("#p-save").onclick = () => {
+      const name = $panel.querySelector("#p-name").value.trim();
+      const app = $panel.querySelector("#p-app").value.trim();
+      if (!name) { toast("Nhập tên trang", true); return; }
+      const np = { ...p, name };
+      if (app) np.app = app; else delete np.app;
+      if (isNew) { cfg.pages.push(np); page = cfg.pages.length - 1; localStorage.setItem("pd_page", page); }
+      else cfg.pages[pi] = np;
+      saveCfg(isNew ? "Đã thêm trang" : "Đã lưu");
+    };
+    if (isNew) return;
+    const move = d => {
+      const j = pi + d; if (j < 0 || j >= cfg.pages.length) return;
+      const [x] = cfg.pages.splice(pi, 1); cfg.pages.splice(j, 0, x);
+      page = j; localStorage.setItem("pd_page", j); saveCfg("Đã dời trang");
+    };
+    $panel.querySelector("#p-left").onclick = () => move(-1);
+    $panel.querySelector("#p-right").onclick = () => move(1);
+    $panel.querySelector("#p-del").onclick = () => {
+      if (cfg.pages.length < 2) { toast("Cần giữ ít nhất một trang", true); return; }
+      if (!confirm(`Xoá trang "${p.name}" và ${p.buttons.length} nút trong đó?`)) return;
+      cfg.pages.splice(pi, 1); page = 0; localStorage.setItem("pd_page", 0); saveCfg("Đã xoá trang");
+    };
+    $panel.querySelector("#p-reset").onclick = async () => {
+      if (!confirm("Bỏ toàn bộ thay đổi của bạn và dùng lại bộ nút mặc định?")) return;
+      try {
+        await api("/api/config/reset", { method: "POST", body: "{}" });
+        cfg = (await api("/api/config")).config;
+        closeSheet(); data = null; page = 0; await load(); toast("Đã khôi phục mặc định");
+      } catch (e) { toast(e.message, true); }
+    };
+  }
 
   // ------------------------------------------------ núm xoay
   const $dials = document.getElementById("dials");
