@@ -1,13 +1,23 @@
 -- In ra "x y" (tâm) của nút cần bấm trên cửa sổ cuộc gọi Zalo.
 --   right : nghe máy (popup cuộc gọi đến: nút bên phải)
---   left  : từ chối (popup: nút bên trái) / cúp máy (cửa sổ đang gọi: nút ngoài cùng bên phải)
+--   left  : từ chối (popup: nút bên trái) / cúp máy (cửa sổ đang gọi: nút ở giữa)
 on run argv
 	set side to item 1 of argv
 	tell application "System Events"
 		if not (exists process "ZaloCall") then error "Không có cuộc gọi Zalo nào"
 		tell process "ZaloCall"
 			set boxes to {}
+			set midX to 0
+			set bigW to 0
 			repeat with w in windows
+				try
+					set {wx, wy} to position of w
+					set {wsz, hsz} to size of w
+					if wsz > bigW then
+						set bigW to wsz
+						set midX to wx + wsz / 2
+					end if
+				end try
 				try
 					set els to entire contents of w
 					repeat with e in els
@@ -27,13 +37,22 @@ on run argv
 	if (count of boxes) = 0 then error "Không thấy nút trên cửa sổ cuộc gọi Zalo"
 	set inCall to ((count of boxes) > 2)
 	if inCall and side is "right" then error "Đang trong cuộc gọi rồi"
-	-- popup cuộc gọi đến: right = lớn nhất x, left = nhỏ nhất x
-	-- đang gọi: cúp máy = nút ngoài cùng bên phải
-	set wantMax to (side is "right") or inCall
 	set best to item 1 of boxes
-	repeat with b in boxes
-		if (wantMax and (item 1 of b) > (item 1 of best)) or ((not wantMax) and (item 1 of b) < (item 1 of best)) then set best to b
-	end repeat
-	if inCall then log "đang gọi -> cúp máy"
+	if inCall then
+		-- đang gọi: nút cúp máy nằm giữa -> chọn nút có tâm gần tâm cửa sổ nhất
+		log "đang gọi -> cúp máy (tâm cửa sổ x=" & midX & ")"
+		repeat with b in boxes
+			set d to (item 2 of b) - midX
+			if d < 0 then set d to -d
+			set dBest to (item 2 of best) - midX
+			if dBest < 0 then set dBest to -dBest
+			if d < dBest then set best to b
+		end repeat
+	else
+		-- popup cuộc gọi đến: right = nút bên phải (nghe), left = nút bên trái (từ chối)
+		repeat with b in boxes
+			if (side is "right" and (item 1 of b) > (item 1 of best)) or (side is "left" and (item 1 of b) < (item 1 of best)) then set best to b
+		end repeat
+	end if
 	return ((item 2 of best) as text) & " " & ((item 3 of best) as text)
 end run
