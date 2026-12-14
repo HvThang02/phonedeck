@@ -7,6 +7,7 @@ Gửi tin qua POST /notify/v1 của Jarvis Studio (cổng "Nhắn Bot từ scrip
   python3 jarvis_shutdown.py            # nhắn, chờ, rồi tắt máy
   python3 jarvis_shutdown.py --dry-run  # như trên nhưng KHÔNG tắt máy (để thử)
   python3 jarvis_shutdown.py --restart  # khởi động lại thay vì tắt máy
+  python3 jarvis_shutdown.py --resume   # (PhoneDeck tự chạy khi máy bật lại) nhắn Jarvis làm tiếp task
 
 Cấu hình thêm trong ~/phonedeck/settings.json (không bắt buộc):
   "jarvis_name": "Jarvis"      tên Bot trong Jarvis Studio
@@ -27,6 +28,7 @@ HOME = os.path.expanduser("~")
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LOG = os.path.join(BASE, "jarvis-shutdown.log")
 LOCK = os.path.join(BASE, ".jarvis-shutdown.lock")
+RESUME_FILE = os.path.join(BASE, ".jarvis-resume")   # có file này = vừa khởi động lại, cần nhắn Jarvis làm tiếp
 DATA = os.path.join(HOME, "Library", "Application Support", "Claude Bot")
 TOKEN_FILE = os.path.join(HOME, ".config", "claude-bot", "notify-token")
 MARKER = "JARVIS_OK_TAT_MAY"
@@ -83,11 +85,60 @@ def is_reply(line):
     return True
 
 
+def send_notify(port, token, name, text):
+    req = urllib.request.Request(
+        f"http://127.0.0.1:{port}/notify/v1",
+        data=json.dumps({"to": name, "text": text, "from": "PhoneDeck"}).encode(),
+        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+        method="POST")
+    return urllib.request.urlopen(req, timeout=15)
+
+
+def resume(name):
+    """Máy vừa bật lại sau nút Khởi động lại: chờ Jarvis Studio chạy rồi nhắn Jarvis làm tiếp."""
+    if not os.path.exists(RESUME_FILE):
+        return 0
+    if time.time() - os.path.getmtime(RESUME_FILE) > 24 * 3600:
+        os.remove(RESUME_FILE)
+        log("Bỏ qua nhắc làm tiếp: lần khởi động lại đã quá 1 ngày.")
+        return 0
+    log("=== Máy đã bật lại: chờ Jarvis Studio để nhắn làm tiếp task")
+    opened = False
+    start = time.time()
+    while time.time() - start < 15 * 60:
+        try:
+            token = open(TOKEN_FILE, encoding="utf-8").read().strip()
+            port = coordinator_port()
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/healthz", timeout=5):
+                pass
+            with send_notify(port, token, name,
+                             "[PhoneDeck] Máy đã khởi động lại xong. Jarvis hãy làm tiếp các task và agent "
+                             "đã dừng trước khi khởi động lại (xem lại memory/danh sách đã ghi), "
+                             "tiếp tục từ chỗ đang dở.") as r:
+                log(f"Đã nhắn làm tiếp (HTTP {r.status}).")
+            os.remove(RESUME_FILE)
+            notify_mac("Đã nhắn Jarvis làm tiếp các task")
+            return 0
+        except urllib.error.HTTPError as e:
+            log(f"Jarvis từ chối: HTTP {e.code} {e.read().decode('utf-8', 'replace')[:200]}")
+        except Exception:  # noqa: BLE001  (Jarvis Studio chưa chạy xong)
+            pass
+        if not opened and time.time() - start > 60:
+            subprocess.run(["open", "-g", "-a", "Jarvis Studio"], capture_output=True)
+            log("Jarvis Studio chưa chạy, đã mở.")
+            opened = True
+        time.sleep(10)
+    log("Hết 15 phút mà không nhắn được Jarvis; sẽ thử lại lần sau PhoneDeck khởi động.")
+    return 1
+
+
 def main():
     cfg = settings()
     name = cfg.get("jarvis_name", "Jarvis")
     timeout = float(cfg.get("jarvis_timeout_min", 10)) * 60
     on_timeout = cfg.get("jarvis_timeout_action", "cancel")
+    if "--resume" in sys.argv:
+        return resume(name)
 
     if os.path.exists(LOCK) and time.time() - os.path.getmtime(LOCK) < timeout + 60:
         log("Đang chờ Jarvis từ lần bấm trước rồi, bỏ qua.")
@@ -116,16 +167,13 @@ def run(name, timeout, on_timeout):
 
     text = (f"[PhoneDeck] Mình vừa bấm nút {ACT_UP} trên điện thoại. "
             f"Jarvis hãy dừng hết mọi task và agent đang chạy (lưu lại tiến độ cần thiết để lần sau làm tiếp). "
-            f"Khi đã dừng hết và có thể {ACT} an toàn, hãy trả lời một dòng có đúng mã: "
+            + ("Ghi lại (vào memory) danh sách các task đang dở và đang làm tới đâu: khi máy bật lại "
+               "PhoneDeck sẽ nhắn để Jarvis làm tiếp đúng các task đó. " if RESTART else "")
+            + f"Khi đã dừng hết và có thể {ACT} an toàn, hãy trả lời một dòng có đúng mã: "
             f"{MARKER} . Nếu có việc không thể dừng, hãy nói rõ và KHÔNG gửi mã đó.")
     port = coordinator_port()
-    req = urllib.request.Request(
-        f"http://127.0.0.1:{port}/notify/v1",
-        data=json.dumps({"to": name, "text": text, "from": "PhoneDeck"}).encode(),
-        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
-        method="POST")
     try:
-        with urllib.request.urlopen(req, timeout=15) as r:
+        with send_notify(port, token, name, text) as r:
             log(f"Đã gửi (HTTP {r.status}): {r.read().decode('utf-8', 'replace')[:300]}")
     except urllib.error.HTTPError as e:
         log(f"LỖI gửi tin: HTTP {e.code} {e.read().decode('utf-8', 'replace')[:300]}")
@@ -169,6 +217,8 @@ def shutdown():
         notify_mac(f"Thử xong: Jarvis đã báo, lẽ ra sẽ {ACT}")
         return 0
     log(ACT.capitalize() + ".")
+    if RESTART:
+        open(RESUME_FILE, "w").close()   # bật lại sẽ nhắn Jarvis làm tiếp
     cmd = "restart" if RESTART else "shut down"
     subprocess.run(["osascript", "-e", f'tell application "System Events" to {cmd}'], timeout=30)
     return 0

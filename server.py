@@ -620,6 +620,11 @@ if __name__ == "__main__":
     if sys.platform == "darwin":  # build sẵn FreeBudsCtl để lần bấm đầu không phải chờ
         threading.Thread(target=ensure_freebuds_built, daemon=True).start()
         threading.Thread(target=refresh_anc_state, daemon=True).start()
+        if os.path.exists(os.path.join(BASE, ".jarvis-resume")):
+            # vừa khởi động lại bằng nút: nhắn Jarvis làm tiếp task (chạy riêng, không chặn server)
+            with open(os.path.join(BASE, "jarvis-shutdown.log"), "a") as lf:
+                subprocess.Popen(["/usr/bin/python3", os.path.join(BASE, "tools", "jarvis_shutdown.py"), "--resume"],
+                                 stdout=lf, stderr=lf, start_new_session=True)
         # build sẵn PhoneDeckHelper (gửi phím + click)
         threading.Thread(target=lambda: subprocess.run(
             ["/bin/bash", HELPER_SH, "--build"],
