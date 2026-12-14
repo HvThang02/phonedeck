@@ -426,6 +426,10 @@ if __name__ == "__main__":
     threading.Thread(target=updater_loop, daemon=True).start()
     if sys.platform == "darwin":  # build sẵn FreeBudsCtl để lần bấm đầu không phải chờ
         threading.Thread(target=ensure_freebuds_built, daemon=True).start()
+        # build sẵn công cụ click cho nút Zalo
+        threading.Thread(target=lambda: subprocess.run(
+            ["/bin/bash", os.path.join(BASE, "tools", "zalo_call.sh"), "--build"],
+            capture_output=True), daemon=True).start()
     url = f"http://{local_ip()}:{port}/?t={SETTINGS['token']}"
     print("=" * 60)
     print(f" PhoneDeck đang chạy (bản {VERSION})")

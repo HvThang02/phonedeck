@@ -1,5 +1,5 @@
 // click X Y : click chuột trái tại toạ độ màn hình (điểm, gốc trên-trái), rồi trả chuột về chỗ cũ
-import CoreGraphics
+import ApplicationServices
 import Foundation
 
 let a = CommandLine.arguments
