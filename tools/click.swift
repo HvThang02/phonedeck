@@ -3,12 +3,19 @@ import ApplicationServices
 import Foundation
 
 let a = CommandLine.arguments
-guard a.count >= 3, let x = Double(a[1]), let y = Double(a[2]) else {
-    print("Dùng: click X Y"); exit(2)
+let checkOnly = a.count >= 2 && a[1] == "check"
+guard checkOnly || (a.count >= 3 && Double(a[1]) != nil && Double(a[2]) != nil) else {
+    print("Dùng: PhoneDeckClick X Y | check"); exit(2)
 }
 if !AXIsProcessTrusted() {
-    FileHandle.standardError.write("CẢNH BÁO: tiến trình chưa có quyền Accessibility, macOS có thể bỏ qua cú click\n".data(using: .utf8)!)
+    // Hiện hộp thoại của macOS và tự thêm PhoneDeckClick vào danh sách Accessibility
+    let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+    _ = AXIsProcessTrustedWithOptions(opts)
+    print("CHƯA CÓ QUYỀN: bật PhoneDeckClick trong System Settings > Privacy & Security > Accessibility")
+    exit(3)
 }
+if checkOnly { print("OK: PhoneDeckClick đã có quyền Accessibility"); exit(0) }
+let x = Double(a[1])!, y = Double(a[2])!
 let p = CGPoint(x: x, y: y)
 let src = CGEventSource(stateID: .hidSystemState)
 let old = CGEvent(source: nil)?.location ?? p
