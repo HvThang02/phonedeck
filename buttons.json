@@ -1,0 +1,366 @@
+{
+  "columns": 4,
+  "pages": [
+    {
+      "name": "Chung",
+      "buttons": [
+        {
+          "label": "Bắt máy Zalo",
+          "icon": "phone",
+          "type": "applescript",
+          "value": "tell application \"System Events\"\nif not (exists process \"Zalo\") then error \"Zalo chưa mở\"\ntell process \"Zalo\"\ntry\nset value of attribute \"AXManualAccessibility\" to true\nend try\nset targets to {\"Trả lời\", \"Nghe máy\", \"Nghe\", \"Chấp nhận\", \"Accept\", \"Answer\"}\nrepeat with w in windows\nset els to entire contents of w\nrepeat with e in els\ntry\nif role of e is \"AXButton\" then\nset n to \"\"\ntry\nset n to (name of e as text)\nend try\ntry\nset n to n & \" \" & (description of e as text)\nend try\ntry\nset n to n & \" \" & (title of e as text)\nend try\nrepeat with k in targets\nif n contains k then\nclick e\nreturn \"Đã bắt máy\"\nend if\nend repeat\nend if\nend try\nend repeat\nend repeat\nend tell\nend tell\nerror \"Không thấy cuộc gọi đến trên Zalo\""
+        },
+        {
+          "label": "Từ chối / Cúp",
+          "icon": "phone-off",
+          "type": "applescript",
+          "value": "tell application \"System Events\"\nif not (exists process \"Zalo\") then error \"Zalo chưa mở\"\ntell process \"Zalo\"\ntry\nset value of attribute \"AXManualAccessibility\" to true\nend try\nset targets to {\"Từ chối\", \"Kết thúc\", \"Cúp máy\", \"Decline\", \"End call\", \"Reject\"}\nrepeat with w in windows\nset els to entire contents of w\nrepeat with e in els\ntry\nif role of e is \"AXButton\" then\nset n to \"\"\ntry\nset n to (name of e as text)\nend try\ntry\nset n to n & \" \" & (description of e as text)\nend try\ntry\nset n to n & \" \" & (title of e as text)\nend try\nrepeat with k in targets\nif n contains k then\nclick e\nreturn \"Đã từ chối / cúp máy\"\nend if\nend repeat\nend if\nend try\nend repeat\nend repeat\nend tell\nend tell\nerror \"Không thấy cuộc gọi trên Zalo\""
+        },
+        {
+          "label": "Undo",
+          "icon": "undo",
+          "type": "keys",
+          "value": "cmd+z"
+        },
+        {
+          "label": "Redo",
+          "icon": "redo",
+          "type": "keys",
+          "value": "cmd+shift+z"
+        },
+        {
+          "label": "Copy",
+          "icon": "copy",
+          "type": "keys",
+          "value": "cmd+c"
+        },
+        {
+          "label": "Paste",
+          "icon": "clipboard",
+          "type": "keys",
+          "value": "cmd+v"
+        },
+        {
+          "label": "Lưu",
+          "icon": "save",
+          "type": "keys",
+          "value": "cmd+s"
+        },
+        {
+          "label": "Spotlight",
+          "icon": "search",
+          "type": "keys",
+          "value": "cmd+space"
+        },
+        {
+          "label": "Chụp vùng",
+          "icon": "crop",
+          "type": "keys",
+          "value": "cmd+shift+4"
+        },
+        {
+          "label": "Mission Control",
+          "icon": "grid",
+          "type": "app",
+          "value": "Mission Control"
+        },
+        {
+          "label": "Dark mode",
+          "icon": "moon",
+          "type": "applescript",
+          "value": "tell application \"System Events\" to tell appearance preferences to set dark mode to not dark mode"
+        },
+        {
+          "label": "Khoá máy",
+          "icon": "lock",
+          "type": "keys",
+          "value": "ctrl+cmd+q"
+        },
+        {
+          "label": "Cập nhật",
+          "icon": "refresh",
+          "type": "update"
+        }
+      ]
+    },
+    {
+      "name": "VS Code",
+      "app": "Visual Studio Code",
+      "buttons": [
+        {
+          "label": "Mở VS Code",
+          "icon": "code",
+          "type": "app",
+          "value": "Visual Studio Code"
+        },
+        {
+          "label": "Lệnh",
+          "icon": "command",
+          "type": "keys",
+          "value": "cmd+shift+p"
+        },
+        {
+          "label": "Mở file",
+          "icon": "file-search",
+          "type": "keys",
+          "value": "cmd+p"
+        },
+        {
+          "label": "Tìm project",
+          "icon": "search",
+          "type": "keys",
+          "value": "cmd+shift+f"
+        },
+        {
+          "label": "Terminal",
+          "icon": "terminal",
+          "type": "keys",
+          "value": "ctrl+`"
+        },
+        {
+          "label": "Sidebar",
+          "icon": "sidebar",
+          "type": "keys",
+          "value": "cmd+b"
+        },
+        {
+          "label": "Chia đôi",
+          "icon": "columns",
+          "type": "keys",
+          "value": "cmd+\\"
+        },
+        {
+          "label": "Comment",
+          "icon": "comment",
+          "type": "keys",
+          "value": "cmd+/"
+        },
+        {
+          "label": "Format",
+          "icon": "align",
+          "type": "keys",
+          "value": "shift+opt+f"
+        },
+        {
+          "label": "Đổi tên",
+          "icon": "pencil",
+          "type": "keys",
+          "value": "f2"
+        },
+        {
+          "label": "Tới định nghĩa",
+          "icon": "arrow-right",
+          "type": "keys",
+          "value": "f12"
+        },
+        {
+          "label": "Quay lại",
+          "icon": "arrow-left",
+          "type": "keys",
+          "value": "ctrl+-"
+        },
+        {
+          "label": "Tab trước",
+          "icon": "chevron-left",
+          "type": "keys",
+          "value": "ctrl+shift+tab"
+        },
+        {
+          "label": "Tab sau",
+          "icon": "chevron-right",
+          "type": "keys",
+          "value": "ctrl+tab"
+        },
+        {
+          "label": "Lưu tất cả",
+          "icon": "save",
+          "type": "keys",
+          "value": "cmd+opt+s"
+        },
+        {
+          "label": "Đóng tab",
+          "icon": "x",
+          "type": "keys",
+          "value": "cmd+w"
+        }
+      ]
+    },
+    {
+      "name": "Web dev",
+      "buttons": [
+        {
+          "label": "Chrome",
+          "icon": "globe",
+          "type": "app",
+          "value": "Google Chrome"
+        },
+        {
+          "label": "localhost:3000",
+          "icon": "server",
+          "type": "url",
+          "value": "http://localhost:3000"
+        },
+        {
+          "label": "GitHub",
+          "icon": "git",
+          "type": "url",
+          "value": "https://github.com"
+        },
+        {
+          "label": "Terminal",
+          "icon": "terminal",
+          "type": "app",
+          "value": "Terminal"
+        },
+        {
+          "label": "DevTools",
+          "icon": "bug",
+          "type": "keys",
+          "value": "cmd+opt+i",
+          "app": "Google Chrome"
+        },
+        {
+          "label": "Tải lại",
+          "icon": "rotate-cw",
+          "type": "keys",
+          "value": "cmd+r",
+          "app": "Google Chrome"
+        },
+        {
+          "label": "Tải lại sạch",
+          "icon": "refresh",
+          "type": "keys",
+          "value": "cmd+shift+r",
+          "app": "Google Chrome"
+        },
+        {
+          "label": "Xoá terminal",
+          "icon": "eraser",
+          "type": "keys",
+          "value": "cmd+k",
+          "app": "Terminal"
+        }
+      ]
+    },
+    {
+      "name": "Figma",
+      "app": "Figma",
+      "buttons": [
+        {
+          "label": "Mở Figma",
+          "icon": "figma",
+          "type": "app",
+          "value": "Figma"
+        },
+        {
+          "label": "Chọn",
+          "icon": "pointer",
+          "type": "keys",
+          "value": "v"
+        },
+        {
+          "label": "Frame",
+          "icon": "frame",
+          "type": "keys",
+          "value": "f"
+        },
+        {
+          "label": "Chữ nhật",
+          "icon": "square",
+          "type": "keys",
+          "value": "r"
+        },
+        {
+          "label": "Elip",
+          "icon": "circle",
+          "type": "keys",
+          "value": "o"
+        },
+        {
+          "label": "Bút",
+          "icon": "pen",
+          "type": "keys",
+          "value": "p"
+        },
+        {
+          "label": "Chữ",
+          "icon": "type",
+          "type": "keys",
+          "value": "t"
+        },
+        {
+          "label": "Auto layout",
+          "icon": "rows",
+          "type": "keys",
+          "value": "shift+a"
+        },
+        {
+          "label": "Group",
+          "icon": "group",
+          "type": "keys",
+          "value": "cmd+g"
+        },
+        {
+          "label": "Bỏ group",
+          "icon": "ungroup",
+          "type": "keys",
+          "value": "cmd+shift+g"
+        },
+        {
+          "label": "Component",
+          "icon": "component",
+          "type": "keys",
+          "value": "cmd+opt+k"
+        },
+        {
+          "label": "Nhân bản",
+          "icon": "layers",
+          "type": "keys",
+          "value": "cmd+d"
+        },
+        {
+          "label": "Vừa màn hình",
+          "icon": "maximize",
+          "type": "keys",
+          "value": "shift+1"
+        },
+        {
+          "label": "Zoom vùng chọn",
+          "icon": "zoom-in",
+          "type": "keys",
+          "value": "shift+2"
+        },
+        {
+          "label": "Zoom 100%",
+          "icon": "zoom-out",
+          "type": "keys",
+          "value": "shift+0"
+        },
+        {
+          "label": "Ẩn/hiện UI",
+          "icon": "eye-off",
+          "type": "keys",
+          "value": "cmd+\\"
+        },
+        {
+          "label": "Export",
+          "icon": "download",
+          "type": "keys",
+          "value": "cmd+shift+e"
+        },
+        {
+          "label": "Undo",
+          "icon": "undo",
+          "type": "keys",
+          "value": "cmd+z"
+        },
+        {
+          "label": "Redo",
+          "icon": "redo",
+          "type": "keys",
+          "value": "cmd+shift+z"
+        }
+      ]
+    }
+  ]
+}

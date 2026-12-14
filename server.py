@@ -1,0 +1,350 @@
+#!/usr/bin/env python3
+"""PhoneDeck - biến iPhone thành Stream Deck cho Mac.
+
+Chạy:  python3 server.py
+Rồi mở địa chỉ in ra trên iPhone (cùng Wi-Fi), Share -> Add to Home Screen.
+Sửa nút trong buttons.json (không cần khởi động lại server).
+"""
+import json
+import os
+import secrets
+import socket
+import subprocess
+import shutil
+import sys
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
+
+BASE = os.path.dirname(os.path.abspath(__file__))
+BUTTONS_FILE = os.path.join(BASE, "buttons.json")
+SETTINGS_FILE = os.path.join(BASE, "settings.json")
+STATIC = {
+    "/": ("index.html", "text/html; charset=utf-8"),
+    "/index.html": ("index.html", "text/html; charset=utf-8"),
+    "/manifest.json": ("manifest.json", "application/manifest+json"),
+    "/icon.png": ("icon.png", "image/png"),
+}
+
+# ---------------------------------------------------------------- settings
+
+def load_settings():
+    s = {}
+    if os.path.exists(SETTINGS_FILE):
+        with open(SETTINGS_FILE, encoding="utf-8") as f:
+            s = json.load(f)
+    changed = False
+    if not s.get("token"):
+        s["token"] = secrets.token_urlsafe(12)
+        changed = True
+    if not s.get("port"):
+        s["port"] = 8765
+        changed = True
+    if changed:
+        with open(SETTINGS_FILE, "w", encoding="utf-8") as f:
+            json.dump(s, f, indent=2)
+    return s
+
+
+def load_buttons():
+    with open(BUTTONS_FILE, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def find_button(button_id):
+    """button_id có dạng 'trang-nút', ví dụ '0-3'."""
+    try:
+        p, b = (int(x) for x in button_id.split("-"))
+        page = load_buttons()["pages"][p]
+        return page, page["buttons"][b]
+    except (ValueError, IndexError, KeyError):
+        return None, None
+
+
+# ---------------------------------------------------------------- actions
+
+KEY_CODES = {
+    "space": 49, "return": 36, "enter": 36, "tab": 48, "esc": 53, "escape": 53,
+    "delete": 51, "backspace": 51, "fwddelete": 117,
+    "left": 123, "right": 124, "down": 125, "up": 126,
+    "home": 115, "end": 119, "pageup": 116, "pagedown": 121,
+    "f1": 122, "f2": 120, "f3": 99, "f4": 118, "f5": 96, "f6": 97,
+    "f7": 98, "f8": 100, "f9": 101, "f10": 109, "f11": 103, "f12": 111,
+}
+MODIFIERS = {
+    "cmd": "command down", "command": "command down",
+    "shift": "shift down",
+    "opt": "option down", "option": "option down", "alt": "option down",
+    "ctrl": "control down", "control": "control down",
+}
+
+
+def keys_to_applescript(combo):
+    """'cmd+shift+4' -> AppleScript gửi phím qua System Events."""
+    parts = [p.strip().lower() for p in combo.split("+") if p.strip()]
+    if not parts:
+        raise ValueError("Tổ hợp phím rỗng")
+    *mods, key = parts
+    using = []
+    for m in mods:
+        if m not in MODIFIERS:
+            raise ValueError(f"Phím bổ trợ không hợp lệ: {m}")
+        using.append(MODIFIERS[m])
+    using_txt = f" using {{{', '.join(using)}}}" if using else ""
+    if key in KEY_CODES:
+        action = f"key code {KEY_CODES[key]}"
+    elif len(key) == 1:
+        k = key.replace("\\", "\\\\").replace('"', '\\"')
+        action = f'keystroke "{k}"'
+    else:
+        raise ValueError(f"Phím không hợp lệ: {key}")
+    return f'tell application "System Events" to {action}{using_txt}'
+
+
+HINT_MODS = [("ctrl", "⌃"), ("control", "⌃"), ("opt", "⌥"), ("option", "⌥"),
+             ("alt", "⌥"), ("shift", "⇧"), ("cmd", "⌘"), ("command", "⌘")]
+HINT_KEYS = {"space": "Space", "return": "↩", "enter": "↩", "tab": "⇥", "esc": "⎋",
+             "escape": "⎋", "delete": "⌫", "backspace": "⌫", "fwddelete": "⌦",
+             "left": "←", "right": "→", "up": "↑", "down": "↓", "home": "↖",
+             "end": "↘", "pageup": "⇞", "pagedown": "⇟"}
+
+
+def keys_hint(combo):
+    """'cmd+shift+4' -> '⇧⌘4' (thứ tự chuẩn của macOS)."""
+    parts = [p.strip().lower() for p in combo.split("+") if p.strip()]
+    if not parts:
+        return ""
+    *mods, key = parts
+    out = ""
+    for sym in ["⌃", "⌥", "⇧", "⌘"]:
+        if any(dict(HINT_MODS).get(m) == sym for m in mods):
+            out += sym
+    return out + HINT_KEYS.get(key, key.upper())
+
+
+def build_command(btn, focus_app=None):
+    t = btn.get("type")
+    v = btn.get("value", "")
+    if t == "app":
+        return ["open", "-a", v]
+    if t == "url":
+        return ["open", v]
+    if t == "shell":
+        shell = "/bin/zsh" if os.path.exists("/bin/zsh") else "/bin/sh"
+        return [shell, "-lc", v]
+    if t == "applescript":
+        return ["osascript", "-e", v]
+    if t == "keys":
+        script = keys_to_applescript(v)
+        if focus_app:
+            script = (f'tell application "{focus_app}" to activate\n'
+                      f"delay 0.15\n{script}")
+        return ["osascript", "-e", script]
+    if t == "shortcut":
+        return ["shortcuts", "run", v]
+    raise ValueError(f"Loại nút không hỗ trợ: {t}")
+
+
+def run_button(btn, focus_app=None):
+    if btn.get("type") == "update":
+        try:
+            return True, check_update()[1]
+        except Exception as e:  # noqa: BLE001
+            return False, f"Lỗi cập nhật: {e}"
+    cmd = build_command(btn, btn.get("app", focus_app))
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=20)
+    except FileNotFoundError as e:
+        return False, f"Không tìm thấy lệnh: {e.filename}"
+    except subprocess.TimeoutExpired:
+        return False, "Quá thời gian (20s)"
+    out = (r.stdout or "").strip()
+    err = (r.stderr or "").strip()
+    if r.returncode != 0:
+        return False, err or out or f"Mã lỗi {r.returncode}"
+    return True, out
+
+
+# ---------------------------------------------------------------- auto update
+
+UPDATE_INTERVAL = 300  # giây: kiểm tra bản mới trên GitHub mỗi 5 phút
+WATCHED = ["server.py"]  # đổi file này thì tự khởi động lại
+_update_lock = threading.Lock()
+
+
+def git(*args):
+    r = subprocess.run(["git", "-C", BASE, *args], capture_output=True, text=True, timeout=60)
+    if r.returncode != 0:
+        raise RuntimeError((r.stderr or r.stdout).strip() or f"git {args[0]} lỗi")
+    return r.stdout.strip()
+
+
+def current_version():
+    try:
+        return git("rev-parse", "--short", "HEAD")
+    except Exception:  # noqa: BLE001
+        return "local"
+
+
+def restart():
+    print("Khởi động lại PhoneDeck…", flush=True)
+    os.execv(sys.executable, [sys.executable, os.path.join(BASE, "server.py")])
+
+
+def check_update():
+    """Trả về (đã_cập_nhật, thông_báo). Tự khởi động lại nếu có bản mới."""
+    if not os.path.isdir(os.path.join(BASE, ".git")):
+        return False, "Thư mục chưa kết nối GitHub (chạy setup.sh)"
+    with _update_lock:
+        git("fetch", "-q", "origin", "main")
+        local, remote = git("rev-parse", "HEAD"), git("rev-parse", "origin/main")
+        if local == remote:
+            return False, f"Đang là bản mới nhất ({local[:7]})"
+        # Giữ lại buttons.json nếu bạn đã tự sửa trên Mac
+        if git("status", "--porcelain", "buttons.json"):
+            stamp = time.strftime("%Y%m%d-%H%M%S")
+            shutil.copy(BUTTONS_FILE, os.path.join(BASE, f"buttons.backup-{stamp}.json"))
+        git("reset", "-q", "--hard", "origin/main")
+        print(f"Đã cập nhật {local[:7]} -> {remote[:7]}", flush=True)
+    threading.Timer(1.0, restart).start()  # trả lời iPhone xong rồi mới restart
+    return True, f"Đã cập nhật lên {remote[:7]}, đang khởi động lại…"
+
+
+def _mtimes():
+    return {f: os.path.getmtime(os.path.join(BASE, f)) for f in WATCHED}
+
+
+def updater_loop():
+    start = _mtimes()
+    last_check = 0.0
+    while True:
+        time.sleep(3)
+        if _mtimes() != start:  # file bị chép đè bằng tay
+            restart()
+        if time.time() - last_check >= UPDATE_INTERVAL:
+            last_check = time.time()
+            try:
+                check_update()
+            except Exception as e:  # noqa: BLE001 - mất mạng, chưa có git…
+                print(f"Kiểm tra cập nhật lỗi: {e}", flush=True)
+
+
+# ---------------------------------------------------------------- http
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "PhoneDeck/1.0"
+
+    def log_message(self, fmt, *args):
+        sys.stderr.write("[%s] %s\n" % (self.address_string(), fmt % args))
+
+    def _send(self, code, body, ctype="application/json; charset=utf-8"):
+        if isinstance(body, (dict, list)):
+            body = json.dumps(body, ensure_ascii=False).encode("utf-8")
+        elif isinstance(body, str):
+            body = body.encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _authorized(self):
+        token = self.headers.get("X-Token", "")
+        return secrets.compare_digest(token, SETTINGS["token"])
+
+    def do_GET(self):
+        path = urlparse(self.path).path
+        if path in STATIC:
+            name, ctype = STATIC[path]
+            fp = os.path.join(BASE, name)
+            if not os.path.exists(fp):
+                return self._send(404, {"error": "not found"})
+            with open(fp, "rb") as f:
+                return self._send(200, f.read(), ctype)
+        if path == "/api/buttons":
+            if not self._authorized():
+                return self._send(401, {"error": "Sai mã truy cập"})
+            try:
+                cfg = load_buttons()
+            except Exception as e:  # noqa: BLE001
+                return self._send(500, {"error": f"Lỗi đọc buttons.json: {e}"})
+            pages = []
+            for pi, page in enumerate(cfg.get("pages", [])):
+                pages.append({
+                    "name": page.get("name", f"Trang {pi + 1}"),
+                    "buttons": [
+                        {
+                            "id": f"{pi}-{bi}",
+                            "label": b.get("label", ""),
+                            "icon": b.get("icon", ""),
+                            "hint": b.get("hint") or (keys_hint(b.get("value", ""))
+                                                      if b.get("type") == "keys" else ""),
+                        }
+                        for bi, b in enumerate(page.get("buttons", []))
+                    ],
+                })
+            return self._send(200, {"version": VERSION, "columns": cfg.get("columns", 3),
+                                    "pages": pages})
+        return self._send(404, {"error": "not found"})
+
+    def do_POST(self):
+        path = urlparse(self.path).path
+        if path == "/api/update":
+            if not self._authorized():
+                return self._send(401, {"error": "Sai mã truy cập"})
+            try:
+                ok, msg = check_update()
+                return self._send(200, {"ok": True, "updated": ok, "message": msg})
+            except Exception as e:  # noqa: BLE001
+                return self._send(500, {"ok": False, "message": f"Lỗi cập nhật: {e}"})
+        if path != "/api/run":
+            return self._send(404, {"error": "not found"})
+        if not self._authorized():
+            return self._send(401, {"error": "Sai mã truy cập"})
+        length = int(self.headers.get("Content-Length", "0") or 0)
+        try:
+            data = json.loads(self.rfile.read(length) or b"{}")
+        except json.JSONDecodeError:
+            return self._send(400, {"error": "JSON không hợp lệ"})
+        page, btn = find_button(str(data.get("id", "")))
+        if not btn:
+            return self._send(404, {"error": "Không có nút này"})
+        try:
+            ok, msg = run_button(btn, page.get("app"))
+        except ValueError as e:
+            ok, msg = False, str(e)
+        self.log_message("RUN %s -> %s", btn.get("label"), "ok" if ok else msg)
+        return self._send(200 if ok else 500, {"ok": ok, "message": msg})
+
+
+def local_ip():
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.connect(("10.255.255.255", 1))  # không gửi gói tin nào
+        return s.getsockname()[0]
+    except OSError:
+        return "127.0.0.1"
+    finally:
+        s.close()
+
+
+SETTINGS = load_settings()
+VERSION = current_version()
+
+if __name__ == "__main__":
+    port = int(SETTINGS["port"])
+    ThreadingHTTPServer.allow_reuse_address = True
+    httpd = ThreadingHTTPServer(("0.0.0.0", port), Handler)
+    threading.Thread(target=updater_loop, daemon=True).start()
+    url = f"http://{local_ip()}:{port}/?t={SETTINGS['token']}"
+    print("=" * 60)
+    print(f" PhoneDeck đang chạy (bản {VERSION})")
+    print(f" Mở trên iPhone:  {url}")
+    print(" (Safari -> nút Chia sẻ -> Thêm vào MH chính)")
+    print("=" * 60, flush=True)
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        pass

@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PhoneDeck">
+<meta name="theme-color" content="#000000">
+<link rel="apple-touch-icon" href="/icon.png">
+<link rel="manifest" href="/manifest.json">
+<title>PhoneDeck</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: #000; color: #f2f2f7;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+    -webkit-user-select: none; user-select: none; overscroll-behavior: none; }
+  body { display: flex; flex-direction: column;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  header { display: flex; align-items: center; gap: 20px; padding: 14px 16px 10px;
+    overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid #1c1c1e; }
+  header::-webkit-scrollbar { display: none; }
+  .tab { flex: 0 0 auto; background: none; border: 0; padding: 4px 0; font: inherit;
+    font-size: 15px; font-weight: 500; color: #636366; letter-spacing: .1px; }
+  .tab.active { color: #fff; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: #48484a; margin-left: auto; flex: 0 0 auto; }
+  .dot.off { background: #ff453a; }
+  main { flex: 1; overflow-y: auto; }
+  .grid { display: grid; gap: 8px; padding: 12px; }
+  .btn { aspect-ratio: 1; border-radius: 14px; border: 1px solid #232326; background: #111113;
+    color: #f2f2f7; font: inherit; padding: 8px 4px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+    transition: background .08s, border-color .3s, transform .08s; }
+  .btn svg { width: 24px; height: 24px; stroke: currentColor; fill: none;
+    stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: 0 0 auto; }
+  .btn .label { font-size: 11.5px; font-weight: 500; line-height: 1.15; text-align: center; max-width: 100%;
+    overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .btn .hint { font-size: 10.5px; color: #636366; font-feature-settings: "tnum"; letter-spacing: .5px; }
+  .btn.pressed { background: #2c2c2e; transform: scale(.96); }
+  .btn.ok { border-color: #8e8e93; }
+  .btn.err { border-color: #ff453a; }
+  #toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 16px);
+    transform: translate(-50%, 100px); background: #1c1c1e; border: 1px solid #2c2c2e; color: #f2f2f7;
+    padding: 9px 14px; border-radius: 10px; font-size: 13px; max-width: 90vw; text-align: center;
+    transition: transform .2s ease; z-index: 10; }
+  #toast.show { transform: translate(-50%, 0); }
+  #toast.error { border-color: #ff453a; }
+  .msg { padding: 48px 24px; text-align: center; color: #8e8e93; line-height: 1.6; font-size: 14px; }
+  .msg b { color: #f2f2f7; font-weight: 500; }
+</style>
+</head>
+<body>
+<header id="tabs"></header>
+<main id="main"><div class="msg">Đang kết nối…</div></main>
+<div id="toast"></div>
+<script>
+// Icon nét mảnh, 24x24. Đặt "icon" trong buttons.json bằng tên dưới đây.
+const ICONS = {
+  "code": '<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>',
+  "terminal": '<polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>',
+  "command": '<path d="M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3"/>',
+  "search": '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+  "file-search": '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><circle cx="11.5" cy="14.5" r="2.5"/><path d="m13.3 16.3 1.7 1.7"/>',
+  "comment": '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+  "align": '<line x1="21" y1="6" x2="3" y2="6"/><line x1="15" y1="12" x2="3" y2="12"/><line x1="17" y1="18" x2="3" y2="18"/>',
+  "pencil": '<path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>',
+  "arrow-right": '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+  "arrow-left": '<path d="M19 12H5"/><path d="m12 19-7-7 7-7"/>',
+  "chevron-left": '<path d="m15 18-6-6 6-6"/>',
+  "chevron-right": '<path d="m9 18 6-6-6-6"/>',
+  "sidebar": '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/>',
+  "columns": '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M12 3v18"/>',
+  "save": '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/>',
+  "x": '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  "undo": '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+  "redo": '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>',
+  "rotate-cw": '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>',
+  "refresh": '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+  "globe": '<circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
+  "bug": '<rect x="8" y="6" width="8" height="14" rx="4"/><path d="M12 20v-9"/><path d="M8 10H4"/><path d="M20 10h-4"/><path d="M8 15H4"/><path d="M20 15h-4"/><path d="m9 6-1-3"/><path d="m15 6 1-3"/>',
+  "server": '<rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><line x1="6" y1="6.5" x2="6.01" y2="6.5"/><line x1="6" y1="17.5" x2="6.01" y2="17.5"/>',
+  "git": '<line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/>',
+  "eraser": '<path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/>',
+  "figma": '<path d="M5 5.5A3.5 3.5 0 0 1 8.5 2H12v7H8.5A3.5 3.5 0 0 1 5 5.5z"/><path d="M12 2h3.5a3.5 3.5 0 1 1 0 7H12V2z"/><path d="M12 12.5a3.5 3.5 0 1 1 7 0 3.5 3.5 0 1 1-7 0z"/><path d="M5 19.5A3.5 3.5 0 0 1 8.5 16H12v3.5a3.5 3.5 0 1 1-7 0z"/><path d="M5 12.5A3.5 3.5 0 0 1 8.5 9H12v7H8.5A3.5 3.5 0 0 1 5 12.5z"/>',
+  "pointer": '<path d="m4 4 7.07 16.97 2.51-7.39 7.39-2.51L4 4z"/>',
+  "frame": '<line x1="22" y1="6" x2="2" y2="6"/><line x1="22" y1="18" x2="2" y2="18"/><line x1="6" y1="2" x2="6" y2="22"/><line x1="18" y1="2" x2="18" y2="22"/>',
+  "square": '<rect x="4" y="4" width="16" height="16" rx="1.5"/>',
+  "circle": '<circle cx="12" cy="12" r="8.5"/>',
+  "pen": '<path d="m12 19 7-7 3 3-7 7-3-3z"/><path d="m18 13-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="m2 2 7.586 7.586"/><circle cx="11" cy="11" r="2"/>',
+  "type": '<polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/>',
+  "rows": '<rect x="3" y="3" width="18" height="7" rx="1.5"/><rect x="3" y="14" width="18" height="7" rx="1.5"/>',
+  "group": '<rect x="7" y="7" width="10" height="10" rx="1"/><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/>',
+  "ungroup": '<rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/>',
+  "component": '<path d="M12 2.5 9.5 5 12 7.5 14.5 5z"/><path d="M12 16.5 9.5 19l2.5 2.5 2.5-2.5z"/><path d="M5 9.5 2.5 12 5 14.5 7.5 12z"/><path d="M19 9.5 16.5 12l2.5 2.5 2.5-2.5z"/>',
+  "layers": '<path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/>',
+  "maximize": '<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>',
+  "zoom-in": '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/><path d="M11 8v6"/><path d="M8 11h6"/>',
+  "zoom-out": '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/><path d="M8 11h6"/>',
+  "eye-off": '<path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.53 13.53 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/>',
+  "download": '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+  "copy": '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+  "clipboard": '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>',
+  "crop": '<path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/>',
+  "grid": '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>',
+  "lock": '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  "moon": '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+  "play": '<polygon points="6 3 20 12 6 21 6 3"/>',
+  "phone": '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/>',
+  "phone-off": '<path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7a2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91"/><line x1="22" y1="2" x2="2" y2="22"/>',
+  "dot": '<circle cx="12" cy="12" r="2"/>'
+};
+
+(() => {
+  const params = new URLSearchParams(location.search);
+  if (params.get("t")) localStorage.setItem("pd_token", params.get("t"));
+  const token = params.get("t") || localStorage.getItem("pd_token") || "";
+  const $tabs = document.getElementById("tabs");
+  const $main = document.getElementById("main");
+  const $toast = document.getElementById("toast");
+  let data = null;
+  let page = +(localStorage.getItem("pd_page") || 0);
+  let toastTimer;
+
+  function toast(text, isErr) {
+    $toast.textContent = text;
+    $toast.className = "show" + (isErr ? " error" : "");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => ($toast.className = ""), isErr ? 3500 : 1500);
+  }
+
+  async function api(path, opts = {}) {
+    const r = await fetch(path, { ...opts, headers: { "X-Token": token, "Content-Type": "application/json" } });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || j.message || "Lỗi " + r.status);
+    return j;
+  }
+
+  function renderTabs(online) {
+    $tabs.innerHTML = "";
+    if (!data) return;
+    data.pages.forEach((p, i) => {
+      const t = document.createElement("button");
+      t.className = "tab" + (i === page ? " active" : "");
+      t.textContent = p.name;
+      t.onclick = () => go(i);
+      $tabs.appendChild(t);
+    });
+    const dot = document.createElement("span");
+    dot.className = "dot" + (online ? "" : " off");
+    $tabs.appendChild(dot);
+  }
+
+  function renderPage() {
+    $main.innerHTML = "";
+    const p = data.pages[page];
+    const grid = document.createElement("div");
+    grid.className = "grid";
+    const cols = innerWidth > innerHeight ? data.columns + 3 : data.columns;
+    grid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+    p.buttons.forEach(b => {
+      const el = document.createElement("button");
+      el.className = "btn";
+      const icon = ICONS[b.icon] || ICONS.dot;
+      el.innerHTML = `<svg viewBox="0 0 24 24">${icon}</svg><span class="label"></span>` +
+        (b.hint ? `<span class="hint"></span>` : "");
+      el.querySelector(".label").textContent = b.label;
+      if (b.hint) el.querySelector(".hint").textContent = b.hint;
+      const down = () => el.classList.add("pressed");
+      const up = () => el.classList.remove("pressed");
+      el.addEventListener("touchstart", down, { passive: true });
+      el.addEventListener("touchend", up);
+      el.addEventListener("touchcancel", up);
+      el.addEventListener("mousedown", down);
+      el.addEventListener("mouseup", up);
+      el.addEventListener("mouseleave", up);
+      el.addEventListener("click", () => press(b, el));
+      grid.appendChild(el);
+    });
+    $main.appendChild(grid);
+  }
+
+  async function press(b, el) {
+    el.classList.remove("ok", "err");
+    try {
+      const r = await api("/api/run", { method: "POST", body: JSON.stringify({ id: b.id }) });
+      el.classList.add("ok");
+      if (r.message) toast(r.message);
+    } catch (e) {
+      el.classList.add("err");
+      toast(b.label + ": " + e.message, true);
+    }
+    setTimeout(() => el.classList.remove("ok", "err"), 500);
+  }
+
+  function go(i) {
+    if (!data || i < 0 || i >= data.pages.length) return;
+    page = i;
+    localStorage.setItem("pd_page", i);
+    renderTabs(true);
+    renderPage();
+    $main.scrollTop = 0;
+  }
+
+  // Vuốt trái/phải để đổi trang
+  let sx = null, sy = null;
+  $main.addEventListener("touchstart", e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+  $main.addEventListener("touchend", e => {
+    if (sx === null) return;
+    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+    if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5) go(page + (dx < 0 ? 1 : -1));
+    sx = null;
+  });
+
+  async function load() {
+    if (!token) {
+      $main.innerHTML = `<div class="msg">Thiếu mã truy cập.<br>Hãy mở đúng địa chỉ mà <b>server.py</b> in ra trên Mac (có đuôi <b>?t=…</b>).</div>`;
+      return;
+    }
+    try {
+      const fresh = await api("/api/buttons");
+      // Mac vừa cập nhật bản mới -> tải lại giao diện
+      if (data && fresh.version !== data.version) { location.reload(); return; }
+      const changed = JSON.stringify(fresh) !== JSON.stringify(data);
+      data = fresh;
+      if (page >= data.pages.length) page = 0;
+      renderTabs(true);
+      if (changed) renderPage();
+    } catch (e) {
+      if (!data) $main.innerHTML = `<div class="msg">Không kết nối được tới Mac.<br>${e.message}<br><br>Kiểm tra Mac đã chạy PhoneDeck và cùng Wi-Fi.</div>`;
+      renderTabs(false);
+    }
+  }
+
+  load();
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+  addEventListener("resize", () => data && renderPage());
+  setInterval(() => { if (!document.hidden) load(); }, 15000);
+})();
+</script>
+</body>
+</html>

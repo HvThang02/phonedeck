@@ -1,0 +1,6 @@
+settings.json
+phonedeck.log
+buttons.backup-*.json
+__pycache__/
+preview.png
+.DS_Store
