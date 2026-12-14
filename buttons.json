@@ -87,6 +87,13 @@
           "icon": "lock",
           "type": "keys",
           "value": "ctrl+cmd+q"
+        },
+        {
+          "label": "Tắt máy",
+          "icon": "power",
+          "type": "applescript",
+          "value": "tell application \"System Events\" to shut down",
+          "confirm": "Tắt máy Mac?"
         }
       ]
     },
