@@ -4,3 +4,6 @@ buttons.backup-*.json
 __pycache__/
 preview.png
 .DS_Store
+FreeBudsCtl.app/
+freebuds.log
+.freebuds.out

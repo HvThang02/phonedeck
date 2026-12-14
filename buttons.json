@@ -35,34 +35,28 @@
           "value": "set v to (output volume of (get volume settings)) + 10\nif v > 100 then set v to 100\nif v < 0 then set v to 0\nset volume output volume v\nset volume output muted false\nreturn \"Âm lượng: \" & v & \"%\""
         },
         {
-          "label": "Undo",
-          "icon": "undo",
-          "type": "keys",
-          "value": "cmd+z"
+          "label": "ANC Off",
+          "icon": "headphones-off",
+          "type": "freebuds",
+          "value": "off"
         },
         {
-          "label": "Redo",
-          "icon": "redo",
-          "type": "keys",
-          "value": "cmd+shift+z"
+          "label": "Awareness",
+          "icon": "ear",
+          "type": "freebuds",
+          "value": "aware"
         },
         {
-          "label": "Copy",
-          "icon": "copy",
-          "type": "keys",
-          "value": "cmd+c"
+          "label": "Chống ồn",
+          "icon": "headphones",
+          "type": "freebuds",
+          "value": "anc"
         },
         {
-          "label": "Paste",
-          "icon": "clipboard",
-          "type": "keys",
-          "value": "cmd+v"
-        },
-        {
-          "label": "Lưu",
-          "icon": "save",
-          "type": "keys",
-          "value": "cmd+s"
+          "label": "Jira MYR",
+          "icon": "kanban",
+          "type": "url",
+          "value": "https://hvthang002moyar.atlassian.net/jira/software/projects/MYR/boards/36?filter=&groupBy=none"
         },
         {
           "label": "Spotlight",

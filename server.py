@@ -146,7 +146,67 @@ def build_command(btn, focus_app=None):
     raise ValueError(f"Loại nút không hỗ trợ: {t}")
 
 
+FREEBUDS_APP = os.path.join(BASE, "FreeBudsCtl.app")
+_freebuds_lock = threading.Lock()
+
+
+def _freebuds_src_hash():
+    import hashlib
+    h = hashlib.sha1()
+    for f in ("freebuds/main.swift", "freebuds/build.sh"):
+        with open(os.path.join(BASE, f), "rb") as fh:
+            h.update(hashlib.sha1(fh.read()).hexdigest().encode() + b"  " +
+                     os.path.join(BASE, f).encode() + b"\n")
+    return h.hexdigest()
+
+
+def ensure_freebuds_built():
+    """Build FreeBudsCtl.app nếu chưa có hoặc mã nguồn vừa đổi. Trả về lỗi (str) hoặc None."""
+    if not os.path.exists(os.path.join(BASE, "freebuds", "main.swift")):
+        return "Thiếu freebuds/main.swift"
+    stamp = os.path.join(FREEBUDS_APP, ".srchash")
+    with _freebuds_lock:
+        try:
+            if open(stamp).read().strip() == _freebuds_src_hash():
+                return None
+        except OSError:
+            pass
+        r = subprocess.run(["/bin/bash", os.path.join(BASE, "freebuds", "build.sh")],
+                           capture_output=True, text=True, timeout=300)
+        print(r.stdout + r.stderr, flush=True)
+        if r.returncode != 0:
+            return "Build FreeBudsCtl lỗi: " + (r.stderr or r.stdout).strip()[-300:]
+        with open(stamp, "w") as fh:
+            fh.write(_freebuds_src_hash())
+    return None
+
+
+def run_freebuds(mode):
+    err = ensure_freebuds_built()
+    if err:
+        return False, err
+    out = os.path.join(BASE, ".freebuds.out")
+    log = os.path.join(BASE, "freebuds.log")
+    for f in (out,):
+        if os.path.exists(f):
+            os.remove(f)
+    # Chạy qua "open" để macOS coi FreeBudsCtl là một app riêng (xin quyền Bluetooth)
+    try:
+        subprocess.run(["open", "-W", "-g", "-n", "-a", FREEBUDS_APP,
+                        "--stdout", out, "--stderr", log, "--args", mode],
+                       capture_output=True, text=True, timeout=30)
+    except subprocess.TimeoutExpired:
+        return False, "Tai nghe không phản hồi (30s)"
+    msg = open(out, encoding="utf-8").read().strip() if os.path.exists(out) else ""
+    if not msg:
+        return False, "Không có kết quả, xem freebuds.log"
+    bad = msg.startswith(("Không", "Đã gửi lệnh nhưng", "Dùng:")) or "chưa kết nối" in msg
+    return (not bad), msg
+
+
 def run_button(btn, focus_app=None):
+    if btn.get("type") == "freebuds":
+        return run_freebuds(btn.get("value", "status"))
     if btn.get("type") == "update":
         try:
             return True, check_update()[1]
@@ -340,6 +400,8 @@ if __name__ == "__main__":
     ThreadingHTTPServer.allow_reuse_address = True
     httpd = ThreadingHTTPServer(("0.0.0.0", port), Handler)
     threading.Thread(target=updater_loop, daemon=True).start()
+    if sys.platform == "darwin":  # build sẵn FreeBudsCtl để lần bấm đầu không phải chờ
+        threading.Thread(target=ensure_freebuds_built, daemon=True).start()
     url = f"http://{local_ip()}:{port}/?t={SETTINGS['token']}"
     print("=" * 60)
     print(f" PhoneDeck đang chạy (bản {VERSION})")
