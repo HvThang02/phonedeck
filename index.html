@@ -141,36 +141,67 @@
   .msg { padding: 48px 24px; text-align: center; color: #8e8e93; line-height: 1.6; font-size: 14px; }
   .msg b { color: #f2f2f7; font-weight: 500; }
   /* Trang Theo dõi */
-  .mon { display: grid; gap: 10px; padding: 12px; }
-  @media (orientation: landscape) { .mon { grid-template-columns: 1fr 1.25fr 1fr; align-items: start; } }
-  .card { background: #111113; border: 1px solid #232326; border-radius: 14px; padding: 12px 14px; }
-  .card h3 { margin: 0 0 10px; font-size: 12px; font-weight: 600; color: #8e8e93; letter-spacing: .4px;
-    text-transform: uppercase; display: flex; justify-content: space-between; }
-  .card h3 span { text-transform: none; font-weight: 500; color: #48484a; }
-  .site { border-radius: 12px; padding: 12px; margin-bottom: 8px; border: 1px solid; transition: all .3s; }
-  .site.up { background: #0b2a14; border-color: #1f8a3c; }
-  .site.down { background: #2e0d0b; border-color: #ff453a; }
-  .site .nm { font-size: 15px; font-weight: 600; }
-  .site .st { font-size: 12px; color: #c7c7cc; margin-top: 2px; font-feature-settings: "tnum"; }
-  .site .bars { display: flex; gap: 2px; margin-top: 8px; height: 14px; align-items: end; }
-  .site .bars i { flex: 1; height: 100%; border-radius: 2px; background: #30d158; opacity: .8; }
-  .site .bars i.x { background: #ff453a; }
-  .big { font-size: 34px; font-weight: 700; font-feature-settings: "tnum"; line-height: 1.1; }
-  .sub { font-size: 12px; color: #8e8e93; margin-top: 2px; }
-  .row { margin: 0 0 12px; }
-  .row:last-child { margin-bottom: 0; }
-  .row .top { display: flex; justify-content: space-between; font-size: 13px; font-weight: 500; margin-bottom: 5px; gap: 8px; }
-  .row .top b { font-feature-settings: "tnum"; }
-  .row .top small { color: #636366; font-weight: 400; }
-  .meter { height: 6px; border-radius: 3px; background: #232326; overflow: hidden; margin-top: 3px; }
-  .meter i { display: block; height: 100%; background: #f2f2f7; border-radius: 3px; }
-  .meter.warn i { background: #ff9f0a; } .meter.bad i { background: #ff453a; }
-  .mlabel { display: flex; justify-content: space-between; font-size: 11px; color: #8e8e93; margin-top: 4px; font-feature-settings: "tnum"; }
-  .chips2 { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
-  .chips2 span { font-size: 12px; padding: 4px 9px; border-radius: 99px; border: 1px solid #2c2c2e; color: #c7c7cc; }
-  .chips2 span.bad { border-color: #ff453a; color: #ff6961; }
-  .chips2 span.ok { border-color: #1f8a3c; color: #30d158; }
-  .empty { font-size: 13px; color: #636366; }
+  body.mon-on #dials { display: none !important; }
+  body.mon-on.has-dials { grid-template-columns: 1fr !important; }
+  .mon { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 10px 12px 16px; }
+  .tile { background: #0e0e10; border: 1px solid #1f1f22; border-radius: 16px; padding: 12px 14px;
+    display: flex; flex-direction: column; min-width: 0; }
+  .tile .lb { font-size: 10.5px; font-weight: 600; letter-spacing: .8px; color: #636366; text-transform: uppercase;
+    display: flex; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .tile .lb em { font-style: normal; font-weight: 500; letter-spacing: 0; text-transform: none; color: #48484a; }
+  .t-web, .t-traffic, .t-bat, .t-ai { grid-column: span 2; }
+  .t-web.up { background: linear-gradient(160deg, #0d2a16, #0a1a0f 70%); border-color: #1d5c30; }
+  .t-web.down { background: linear-gradient(160deg, #3a100c, #1f0907 70%); border-color: #ff453a; animation: blink 1.2s infinite; }
+  @keyframes blink { 50% { border-color: #5c1a15; } }
+  .t-web .state { display: flex; align-items: center; gap: 8px; font-size: 22px; font-weight: 700; }
+  .t-web .state i { width: 10px; height: 10px; border-radius: 50%; background: #30d158; box-shadow: 0 0 10px #30d158; }
+  .t-web.down .state i { background: #ff453a; box-shadow: 0 0 10px #ff453a; }
+  .t-web .meta { font-size: 12px; color: #aeaeb2; margin-top: 2px; font-feature-settings: "tnum";
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .t-web .bars { display: flex; gap: 2px; margin-top: auto; padding-top: 10px; height: 22px; }
+  .t-web .bars i { flex: 1; border-radius: 2px; background: #30d158; opacity: .55; }
+  .t-web .bars i:last-child { opacity: 1; }
+  .t-web .bars i.x { background: #ff453a; opacity: 1; }
+  .num { font-size: 36px; font-weight: 700; line-height: 1; font-feature-settings: "tnum"; letter-spacing: -1px; }
+  .unit { font-size: 12px; color: #8e8e93; margin-top: 6px; }
+  .t-traffic .foot { margin-top: auto; padding-top: 8px; font-size: 11px; color: #636366; }
+  .rings { display: flex; gap: 6px; justify-content: space-around; flex: 1; align-items: center; }
+  .ring { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; flex: 1; max-width: 92px; }
+  .ring .rg { position: relative; width: 54px; height: 54px; }
+  .ring svg { width: 54px; height: 54px; transform: rotate(-90deg); }
+  .ring circle { fill: none; stroke-width: 4.5; stroke-linecap: round; }
+  .ring .tr { stroke: #232326; } .ring .fg { stroke: #f2f2f7; }
+  .ring.low .fg { stroke: #ff453a; } .ring.chg .fg { stroke: #30d158; }
+  .ring .pc { position: absolute; inset: 0; display: grid; place-items: center; font-size: 13px; font-weight: 700;
+    font-feature-settings: "tnum"; }
+  .ring .nm { font-size: 11px; color: #aeaeb2; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ring .sm { font-size: 9.5px; color: #636366; margin-top: -3px; white-space: nowrap; }
+  .ring.none .pc { color: #48484a; }
+  .ring .pc b { font-size: 9px; position: absolute; bottom: 6px; left: 0; right: 0; text-align: center; }
+  .ring .pc.n3 { font-size: 11.5px; }
+  .ai-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 12px; padding: 8px 0;
+    border-top: 1px solid #1a1a1d; align-items: center; }
+  .ai-row:first-of-type { border-top: 0; padding-top: 0; }
+  .ai-row .who { grid-column: 1 / -1; display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; }
+  .ai-row .who small { font-weight: 400; color: #636366; font-size: 11px; }
+  .gauge .gl { display: flex; justify-content: space-between; font-size: 10.5px; color: #8e8e93; margin-bottom: 4px; }
+  .gauge .gl b { color: #f2f2f7; font-feature-settings: "tnum"; font-weight: 600; }
+  .gauge .gb { height: 5px; border-radius: 3px; background: #232326; overflow: hidden; }
+  .gauge .gb i { display: block; height: 100%; background: #f2f2f7; border-radius: 3px; }
+  .gauge.warn .gb i { background: #ff9f0a; } .gauge.warn .gl b { color: #ff9f0a; }
+  .gauge.bad .gb i { background: #ff453a; } .gauge.bad .gl b { color: #ff453a; }
+  .prov { display: flex; gap: 10px; flex-wrap: wrap; }
+  .prov span { display: inline-flex; align-items: center; gap: 4px; text-transform: none; letter-spacing: 0; font-weight: 500; color: #8e8e93; }
+  .prov span::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #30d158; }
+  .prov span.bad { color: #ff6961; } .prov span.bad::before { background: #ff453a; }
+  .empty { font-size: 12px; color: #636366; }
+  @media (orientation: landscape) {
+    .mon { grid-template-columns: repeat(12, minmax(0, 1fr)); padding: 8px 12px 12px; }
+    .t-web { grid-column: span 4; } .t-traffic { grid-column: span 3; } .t-bat { grid-column: span 5; }
+    .t-ai { grid-column: span 12; }
+    .ai-row { grid-template-columns: 150px minmax(0, 1fr) minmax(0, 1fr); padding: 7px 0; }
+    .ai-row .who { grid-column: auto; flex-direction: column; font-size: 12.5px; }
+  }
 </style>
 </head>
 <body>
@@ -312,6 +343,7 @@ const ICONS = {
 
   function renderPage() {
     if (page === data.pages.length && !editing) return renderMonitor(true);
+    document.body.classList.remove("mon-on");
     $main.innerHTML = "";
     const p = data.pages[page];
     const grid = document.createElement("div");
@@ -718,59 +750,77 @@ const ICONS = {
   let mon = null;
   function left(ts) {
     if (!ts) return "";
-    let s = Math.max(0, ts - Date.now() / 1000);
+    const s = Math.max(0, ts - Date.now() / 1000);
     const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
-    return d ? `${d} ngày ${h} giờ` : h ? `${h} giờ ${m} phút` : `${m} phút`;
+    return d ? `${d}n ${h}g` : h ? `${h}g ${m}p` : `${m}p`;
   }
-  function ago(ts) { const s = Math.round(Date.now() / 1000 - ts); return s < 60 ? `${s}s trước` : `${Math.round(s / 60)} phút trước`; }
-  function meter(v) {
-    if (v == null) return "";
+  function ago(ts) {
+    const s = Math.max(0, Math.round(Date.now() / 1000 - ts));
+    return s < 60 ? `${s}s` : s < 3600 ? `${Math.round(s / 60)} phút` : `${Math.round(s / 3600)} giờ`;
+  }
+  const gauge = (label, v) => {
     const cls = v >= 90 ? "bad" : v >= 75 ? "warn" : "";
-    return `<div class="meter ${cls}"><i style="width:${Math.min(100, v)}%"></i></div>`;
+    return `<div class="gauge ${cls}"><div class="gl"><span>${label}</span><b>${v ?? "–"}%</b></div>
+      <div class="gb"><i style="width:${Math.min(100, v || 0)}%"></i></div></div>`;
+  };
+  function ring(name, pct, opts = {}) {
+    const C = 2 * Math.PI * 22, has = pct != null;
+    const cls = !has ? "none" : opts.charging ? "chg" : pct <= 20 ? "low" : "";
+    return `<div class="ring ${cls}"><div class="rg"><svg viewBox="0 0 54 54">
+      <circle class="tr" cx="27" cy="27" r="22"/>${has ? `<circle class="fg" cx="27" cy="27" r="22"
+      stroke-dasharray="${C * pct / 100} ${C}"/>` : ""}</svg>
+      <div class="pc${has && pct >= 100 ? " n3" : ""}">${has ? pct : "–"}${has && opts.charging ? "<b>⚡</b>" : ""}</div></div>
+      <div class="nm">${esc(name)}</div>${opts.sub ? `<div class="sm">${esc(opts.sub)}</div>` : ""}</div>`;
   }
   function renderMonitor(fresh) {
     if (page !== data.pages.length || editing) return;
-    if (fresh || !mon) { if (!mon) $main.innerHTML = `<div class="msg">Đang tải…</div>`; if (fresh) pollMonitor(); if (!mon) return; }
+    document.body.classList.add("mon-on");
+    if (fresh) pollMonitor();
+    if (!mon) { $main.innerHTML = `<div class="msg">Đang tải…</div>`; return; }
     const m = mon;
-    // Web
-    let web = `<div class="card"><h3>Website <span>${m.sites.length ? ago(m.sites[0].checked) : ""}</span></h3>`;
-    if (!m.sites.length) web += `<div class="empty">Đang kiểm tra…</div>`;
-    for (const x of m.sites) {
-      web += `<div class="site ${x.ok ? "up" : "down"}"><div class="nm">${x.ok ? "● " : "✕ "}${esc(x.name)}</div>
-        <div class="st">${x.ok ? `Đang chạy · ${x.ms} ms` : `SẬP · ${esc(x.status ? "HTTP " + x.status : x.error || "không phản hồi")}`}</div>
-        <div class="bars">${x.history.map(h => `<i class="${h ? "" : "x"}"></i>`).join("")}</div></div>`;
-    }
+    // Website
+    const site = m.sites[0];
+    let web = "";
+    if (!site) web = `<div class="tile t-web"><div class="lb">Website</div><div class="empty">Đang kiểm tra…</div></div>`;
+    else web = `<div class="tile t-web ${site.ok ? "up" : "down"}">
+      <div class="lb">Website <em>${ago(site.checked)} trước</em></div>
+      <div class="state"><i></i>${site.ok ? "Online" : "Sập"}</div>
+      <div class="meta">${esc(site.name)} · ${site.ok ? site.ms + " ms" : esc(site.status ? "HTTP " + site.status : site.error || "không phản hồi")}</div>
+      <div class="bars">${site.history.map(h => `<i class="${h ? "" : "x"}"></i>`).join("")}</div></div>`;
+    // Truy cập
     const t = m.traffic;
-    if (t && t.kind === "visitors") web += `<div class="big">${t.value}</div><div class="sub">người đang xem</div>`;
-    else if (t) web += `<div class="big">${t.per_min ?? "…"}</div><div class="sub">lượt tải / phút qua Cloudflare Tunnel · ${t.concurrent} đang xử lý</div>`;
-    else web += `<div class="sub">Chưa có số lượt truy cập</div>`;
-    web += `</div>`;
+    const traffic = `<div class="tile t-traffic"><div class="lb">${t && t.kind === "visitors" ? "Đang xem" : "Truy cập"}</div>
+      <div class="num">${t ? (t.kind === "visitors" ? t.value : (t.per_min ?? "…")) : "–"}</div>
+      <div class="unit">${t ? (t.kind === "visitors" ? "người trên web" : "lượt tải / phút") : "chưa có số liệu"}</div>
+      ${t && t.kind !== "visitors" ? `<div class="foot">${t.concurrent} đang xử lý</div>` : ""}</div>`;
+    // Pin: điện thoại trước, rồi thiết bị
+    const ph = m.phone, stale = ph && Date.now() / 1000 - ph.t > 3 * 3600;
+    let rings = ring(ph ? ph.name : "iPhone", ph && !stale ? ph.pct : (ph ? ph.pct : null),
+      { charging: ph && ph.charging, sub: ph ? ago(ph.t) + " trước" : "chưa gửi" });
+    for (const d of m.battery.slice(0, 4)) {
+      const parts = Object.entries(d.parts || {}).map(([k, v]) => `${k} ${v}`).join(" · ");
+      rings += ring(d.name, d.pct, { sub: parts });
+    }
+    const bat = `<div class="tile t-bat"><div class="lb">Pin</div><div class="rings">${rings}</div></div>`;
     // AI
-    let ai = `<div class="card"><h3>Usage AI</h3>`;
-    if (!m.usage.length) ai += `<div class="empty">Chưa đọc được usage từ Jarvis Studio</div>`;
-    for (const u of m.usage) {
-      ai += `<div class="row"><div class="top"><span>${esc(u.login)}</span><small>${u.t ? ago(u.t) : ""}</small></div>
-        <div class="mlabel"><span>Phiên</span><b>${u.session ?? "–"}%</b></div>${meter(u.session)}
-        <div class="mlabel"><span>Tuần · reset sau ${left(u.weekReset)}</span><b>${u.week ?? "–"}%</b></div>${meter(u.week)}</div>`;
-    }
-    ai += `<div class="chips2">${m.providers.map(p => p.blocked
-      ? `<span class="bad">${p.name}: hết lượt, còn ${left(p.until)}</span>` : `<span class="ok">${p.name}: dùng được</span>`).join("")}</div></div>`;
-    // Pin
-    let bat = `<div class="card"><h3>Pin thiết bị</h3>`;
-    if (!m.battery.length) bat += `<div class="empty">Không có thiết bị nào báo pin cho Mac</div>`;
-    for (const b of m.battery) {
-      const parts = Object.entries(b.parts || {}).map(([k, v]) => `${k} ${v}%`).join(" · ");
-      const low = b.pct != null && b.pct <= 20;
-      bat += `<div class="row"><div class="top"><span>${esc(b.name)}</span><b style="${low ? "color:#ff453a" : ""}">${b.pct ?? "–"}%</b></div>
-        ${b.pct != null ? `<div class="meter ${low ? "bad" : ""}"><i style="width:${b.pct}%"></i></div>` : ""}
-        ${parts ? `<div class="mlabel"><span>${parts}</span></div>` : ""}</div>`;
-    }
-    bat += `</div>`;
+    const prov = m.providers.map(p => `<span class="${p.blocked ? "bad" : ""}">${p.name}${p.blocked ? " · hết, còn " + left(p.until) : ""}</span>`).join("");
+    let rows = m.usage.map(u => `<div class="ai-row"><div class="who"><span>${esc(u.login)}</span><small>reset ${left(u.weekReset)}</small></div>
+      ${gauge("Phiên", u.session)}${gauge("Tuần", u.week)}</div>`).join("");
+    if (!rows) rows = `<div class="empty">Chưa đọc được usage từ Jarvis Studio</div>`;
+    const ai = `<div class="tile t-ai"><div class="lb">Usage AI <span class="prov">${prov}</span></div>${rows}</div>`;
     const top = $main.scrollTop;
-    $main.innerHTML = `<div class="mon">${web}${ai}${bat}</div>`;
+    $main.innerHTML = `<div class="mon">${web}${traffic}${bat}${ai}</div>`;
     $main.scrollTop = top;
   }
+  // Trình duyệt nào cho đọc pin (Chrome/Android) thì tự gửi; Safari iPhone thì dùng Phím tắt iOS
+  async function sendBattery() {
+    if (!navigator.getBattery) return;
+    try { const b = await navigator.getBattery();
+      await api("/api/phone", { method: "POST", body: JSON.stringify({ battery: Math.round(b.level * 100), charging: b.charging, name: "Điện thoại" }) });
+    } catch (e) {}
+  }
   async function pollMonitor() {
+    sendBattery();
     try { mon = await api("/api/monitor"); renderMonitor(false); } catch (e) { /* giữ số cũ */ }
   }
   setInterval(() => { if (!document.hidden && data && page === data.pages.length && !editing) pollMonitor(); }, 5000);

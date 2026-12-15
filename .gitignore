@@ -18,3 +18,4 @@ jarvis-shutdown.log
 .jarvis-shutdown.lock
 .jarvis-resume
 .freebuds-battery.out
+.phone-battery.json

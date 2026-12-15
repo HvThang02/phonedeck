@@ -475,7 +475,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def _authorized(self):
-        token = self.headers.get("X-Token", "")
+        token = self.headers.get("X-Token", "") or parse_qs(urlparse(self.path).query).get("t", [""])[0]
         return secrets.compare_digest(token, SETTINGS["token"])
 
     def do_GET(self):
@@ -516,6 +516,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(401, {"error": "Sai mã truy cập"})
             return self._send(200, {"config": load_buttons(),
                                     "custom": os.path.exists(LOCAL_BUTTONS_FILE)})
+        if path == "/api/phone":  # Phím tắt iOS: /api/phone?t=TOKEN&b=85&c=1
+            if not self._authorized():
+                return self._send(401, {"error": "Sai mã truy cập"})
+            q = parse_qs(urlparse(self.path).query)
+            try:
+                d = monitor.set_phone(q["b"][0], q.get("c", [None])[0], q.get("n", [None])[0])
+            except (KeyError, ValueError):
+                return self._send(400, {"error": "Cần b=phần trăm pin"})
+            return self._send(200, {"ok": True, "phone": d})
         if path == "/api/monitor":
             if not self._authorized():
                 return self._send(401, {"error": "Sai mã truy cập"})
@@ -559,6 +568,16 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path
+        if path == "/api/phone":
+            if not self._authorized():
+                return self._send(401, {"error": "Sai mã truy cập"})
+            try:
+                length = int(self.headers.get("Content-Length", "0") or 0)
+                j = json.loads(self.rfile.read(length) or b"{}")
+                d = monitor.set_phone(j.get("battery", j.get("b")), j.get("charging", j.get("c")), j.get("name"))
+            except (TypeError, ValueError):
+                return self._send(400, {"error": "Cần battery"})
+            return self._send(200, {"ok": True, "phone": d})
         if path in ("/api/config", "/api/config/reset"):
             if not self._authorized():
                 return self._send(401, {"error": "Sai mã truy cập"})

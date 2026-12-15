@@ -15,7 +15,8 @@ import urllib.request
 HOME = os.path.expanduser("~")
 JARVIS_DATA = os.path.join(HOME, "Library", "Application Support", "Claude Bot")
 
-STATE = {"sites": [], "traffic": None, "usage": [], "providers": [], "battery": [], "updated": 0}
+STATE = {"sites": [], "traffic": None, "usage": [], "providers": [], "battery": [], "phone": None, "updated": 0}
+PHONE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".phone-battery.json")
 _lock = threading.Lock()
 _traffic_prev = None  # (thời điểm, tổng request) để tính request/phút
 
@@ -29,6 +30,39 @@ def _set(key, value):
 def snapshot():
     with _lock:
         return json.loads(json.dumps(STATE))
+
+
+# ---------------------------------------------------------------- pin điện thoại
+# Safari trên iPhone không cho web đọc pin, nên iPhone tự gửi lên (Phím tắt iOS, hoặc trình duyệt có getBattery).
+
+def set_phone(pct, charging=None, name=None):
+    raw = str(pct).replace("%", "").replace(",", ".").strip()
+    v = float(raw)
+    if v <= 1 and "." in raw:  # một số máy trả 0.85 thay vì 85
+        v *= 100
+    pct = max(0, min(100, int(round(v))))
+    if charging is None:
+        ch = None
+    else:
+        import unicodedata
+        c = "".join(x for x in unicodedata.normalize("NFD", str(charging).strip().lower()) if not unicodedata.combining(x))
+        ch = c in ("1", "true", "yes", "co", "charging", "dang sac", "connected", "charged", "full")
+    data = {"pct": pct, "charging": ch, "name": (name or "iPhone")[:40], "t": time.time()}
+    _set("phone", data)
+    try:
+        with open(PHONE_FILE, "w", encoding="utf-8") as f:
+            json.dump(data, f)
+    except OSError:
+        pass
+    return data
+
+
+def _load_phone():
+    try:
+        with open(PHONE_FILE, encoding="utf-8") as f:
+            STATE["phone"] = json.load(f)
+    except (OSError, ValueError):
+        pass
 
 
 # ---------------------------------------------------------------- web
@@ -208,6 +242,7 @@ def freebuds_battery(run_freebuds, connected_names):
 # ---------------------------------------------------------------- vòng lặp
 
 def start(get_settings, run_freebuds=None):
+    _load_phone()
     def web_loop():
         hist = {}
         while True:
