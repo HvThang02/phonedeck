@@ -177,6 +177,7 @@
   .ring .nm { font-size: 11px; color: #aeaeb2; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ring .sm { font-size: 9.5px; color: #636366; margin-top: -3px; white-space: nowrap; }
   .ring.none .pc { color: #48484a; }
+  .lb a.setup { color: #0a84ff; text-decoration: none; text-transform: none; letter-spacing: 0; font-weight: 500; }
   .ring .pc b { font-size: 9px; position: absolute; bottom: 6px; left: 0; right: 0; text-align: center; }
   .ring .pc.n3 { font-size: 11.5px; }
   .ai-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 12px; padding: 8px 0;
@@ -801,7 +802,7 @@ const ICONS = {
       const parts = Object.entries(d.parts || {}).map(([k, v]) => `${k} ${v}`).join(" · ");
       rings += ring(d.name, d.pct, { sub: parts });
     }
-    const bat = `<div class="tile t-bat"><div class="lb">Pin</div><div class="rings">${rings}</div></div>`;
+    const bat = `<div class="tile t-bat"><div class="lb">Pin <a class="prov setup" target="_blank" href="/phone-setup?t=${encodeURIComponent(token)}">${ph ? "Cài lại pin iPhone" : "Cài pin iPhone ›"}</a></div><div class="rings">${rings}</div></div>`;
     // AI
     const prov = m.providers.map(p => `<span class="${p.blocked ? "bad" : ""}">${p.name}${p.blocked ? " · hết, còn " + left(p.until) : ""}</span>`).join("");
     let rows = m.usage.map(u => `<div class="ai-row"><div class="who"><span>${esc(u.login)}</span><small>reset ${left(u.weekReset)}</small></div>

@@ -456,6 +456,43 @@ def updater_loop():
 
 # ---------------------------------------------------------------- http
 
+# ---------------------------------------------------------------- cài pin iPhone (Phím tắt iOS)
+sys.path.insert(0, os.path.join(BASE, "tools"))
+LOCAL_HOST = ""
+SHORTCUTS = {  # tên file -> (tên phím tắt, trạng thái sạc gửi lên)
+    "sac": ("PhoneDeck Cắm sạc", True),
+    "rut": ("PhoneDeck Rút sạc", False),
+    "pin": ("PhoneDeck Pin", None),
+}
+
+
+def phone_setup_page(token):
+    def btn(kind, label):
+        return (f"<a class=b href='/shortcut/{kind}.shortcut?t={token}'>{label}</a>")
+    return ("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
+            "<title>Cài pin iPhone</title><style>"
+            "body{background:#000;color:#e5e5ea;font:15px -apple-system,system-ui;margin:0;padding:18px 18px 40px;max-width:640px}"
+            "h1{font-size:22px;margin:4px 0 14px}h2{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#8e8e93;margin:26px 0 10px}"
+            ".b{display:block;background:#1c1c1e;border:1px solid #2c2c2e;color:#fff;text-decoration:none;border-radius:14px;"
+            "padding:14px 16px;margin:8px 0;font-weight:600}.b small{display:block;color:#8e8e93;font-weight:400;margin-top:2px}"
+            "ol{padding-left:20px;line-height:1.6}li{margin:6px 0}b{color:#fff}.n{color:#8e8e93;font-size:13px}a.k{color:#0a84ff}</style>"
+            "<a class=k href='javascript:history.back()'>← Quay lại</a><h1>Cài pin iPhone</h1>"
+            "<div class=n>Cần app <b>Phím tắt</b> (tải miễn phí trên App Store nếu đã xoá). Mỗi nút bên dưới thêm 1 phím tắt — "
+            "bấm nút → <b>Tải về</b> → mở file → <b>Thêm phím tắt</b>.</div>"
+            "<h2>1 · Thêm 3 phím tắt</h2>"
+            + btn("sac", "PhoneDeck Cắm sạc<small>Gửi pin + đang sạc</small>")
+            + btn("rut", "PhoneDeck Rút sạc<small>Gửi pin + không sạc</small>")
+            + btn("pin", "PhoneDeck Pin<small>Chỉ gửi % pin (dùng cho mốc pin / giờ trong ngày)</small>")
+            + "<h2>2 · Tạo tự động hoá</h2><ol>"
+            "<li>Phím tắt → tab <b>Tự động hoá</b> → <b>+</b> → <b>Bộ sạc</b> → chỉ chọn <b>Được kết nối</b> → "
+            "<b>Chạy ngay lập tức</b> → Tiếp → chọn <b>PhoneDeck Cắm sạc</b>.</li>"
+            "<li>Làm lại như trên, chọn <b>Bị ngắt kết nối</b> → <b>PhoneDeck Rút sạc</b>.</li>"
+            "<li>(Tuỳ chọn) <b>+</b> → <b>Mức pin</b> → Giảm xuống dưới 50% → <b>PhoneDeck Pin</b>. Lặp lại với 20%.</li>"
+            "<li>(Tuỳ chọn) <b>+</b> → <b>Thời gian trong ngày</b> (vd 9:00, 13:00, 18:00) → <b>PhoneDeck Pin</b>.</li></ol>"
+            "<div class=n>Tắt “Thông báo khi chạy” để không bị hiện thông báo. Lần đầu chạy, iPhone có thể hỏi cho phép kết nối "
+            "tới máy Mac — chọn <b>Cho phép</b>.</div>")
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "PhoneDeck/1.0"
 
@@ -516,6 +553,32 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(401, {"error": "Sai mã truy cập"})
             return self._send(200, {"config": load_buttons(),
                                     "custom": os.path.exists(LOCAL_BUTTONS_FILE)})
+        if path == "/phone-setup":
+            if not self._authorized():
+                return self._send(401, "Sai mã truy cập", "text/plain; charset=utf-8")
+            return self._send(200, phone_setup_page(SETTINGS["token"]), "text/html; charset=utf-8")
+        if path.startswith("/shortcut/") and path.endswith(".shortcut"):
+            if not self._authorized():
+                return self._send(401, "Sai mã truy cập", "text/plain; charset=utf-8")
+            kind = path[len("/shortcut/"):-len(".shortcut")]
+            spec = SHORTCUTS.get(kind)
+            if not spec:
+                return self._send(404, "Không có", "text/plain; charset=utf-8")
+            import ios_shortcut
+            host = f"{LOCAL_HOST}.local:{SETTINGS.get('port', 8765)}" if LOCAL_HOST else self.headers.get("Host", "")
+            try:
+                data = ios_shortcut.signed("http://" + host, SETTINGS["token"], spec[1],
+                                           os.path.join(BASE, ".shortcuts"), title=spec[0])
+            except RuntimeError as e:
+                return self._send(500, str(e), "text/plain; charset=utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Disposition", f'attachment; filename="{kind}.shortcut"')
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(data)
+            return
         if path == "/api/phone":  # Phím tắt iOS: /api/phone?t=TOKEN&b=85&c=1
             if not self._authorized():
                 return self._send(401, {"error": "Sai mã truy cập"})
@@ -668,6 +731,7 @@ if __name__ == "__main__":
     try:
         host = subprocess.run(["scutil", "--get", "LocalHostName"], capture_output=True,
                               text=True, timeout=5).stdout.strip()
+        LOCAL_HOST = host
     except Exception:  # noqa: BLE001
         host = ""
     stable = f"http://{host}.local:{port}/?t={SETTINGS['token']}" if host else ""

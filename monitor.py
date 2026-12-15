@@ -41,8 +41,8 @@ def set_phone(pct, charging=None, name=None):
     if v <= 1 and "." in raw:  # một số máy trả 0.85 thay vì 85
         v *= 100
     pct = max(0, min(100, int(round(v))))
-    if charging is None:
-        ch = None
+    if charging is None:  # không gửi -> giữ trạng thái sạc lần trước
+        ch = (STATE.get("phone") or {}).get("charging")
     else:
         import unicodedata
         c = "".join(x for x in unicodedata.normalize("NFD", str(charging).strip().lower()) if not unicodedata.combining(x))
