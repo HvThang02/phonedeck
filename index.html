@@ -132,6 +132,19 @@
     background: #1c1c1e; color: #f2f2f7; font: inherit; font-size: 15px; }
   #sheet .row button.primary { background: #f2f2f7; color: #000; border-color: #f2f2f7; font-weight: 600; }
   #sheet .row button.danger { color: #ff453a; }
+  /* Màn hình chờ */
+  #saver { position: fixed; inset: 0; z-index: 50; background: #000; display: none; cursor: none;
+    -webkit-user-select: none; user-select: none; }
+  #saver.show { display: block; }
+  #saver .box { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); text-align: center;
+    transition: left 2s, top 2s; white-space: nowrap; }
+  #saver .clk { font-size: min(30vw, 46vh); font-weight: 200; letter-spacing: -.04em; line-height: 1; color: #d1d1d6;
+    font-feature-settings: "tnum"; }
+  #saver .dt { font-size: min(5vw, 7vh); color: #8e8e93; margin-top: 1vh; }
+  #saver .st { display: flex; gap: 18px; justify-content: center; margin-top: 3vh; font-size: min(3.4vw, 4.6vh); color: #636366; }
+  #saver .st i { display: inline-block; width: .55em; height: .55em; border-radius: 50%; margin-right: 6px; background: #30d158; }
+  #saver .st .bad { color: #ff453a; } #saver .st .bad i { background: #ff453a; }
+  #saver .st .warn { color: #ff9f0a; }
   #toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 16px);
     transform: translate(-50%, 100px); background: #1c1c1e; border: 1px solid #2c2c2e; color: #f2f2f7;
     padding: 9px 14px; border-radius: 10px; font-size: 13px; max-width: 90vw; text-align: center;
@@ -209,6 +222,7 @@
 <main id="main"><div class="msg">Đang kết nối…</div></main>
 <section id="dials"></section>
 <div id="toast"></div>
+<div id="saver"><div class="box"><div class="clk"></div><div class="dt"></div><div class="st"></div></div></div>
 <div id="sheet"><div class="panel"></div></div>
 <script>
 // Icon nét mảnh, 24x24. Đặt "icon" trong buttons.json bằng tên dưới đây.
@@ -813,7 +827,7 @@ const ICONS = {
   async function pollMonitor() {
     try { mon = await api("/api/monitor"); renderMonitor(false); } catch (e) { /* giữ số cũ */ }
   }
-  setInterval(() => { if (!document.hidden && data && page === data.pages.length && !editing) pollMonitor(); }, 5000);
+  setInterval(() => { if (!document.hidden && !saverOn && data && page === data.pages.length && !editing) pollMonitor(); }, 5000);
 
   async function load() {
     if (!token) {
@@ -836,11 +850,58 @@ const ICONS = {
     }
   }
 
+  // ---------------------------------------------------------------- màn hình chờ
+  // Không chạm 90 giây -> nền đen, chỉ hiện giờ + vài trạng thái, ngừng gọi Mac liên tục. Chạm 1 lần -> quay lại.
+  const SAVER_MS = 90 * 1000;
+  const $saver = document.getElementById("saver"), $sbox = $saver.querySelector(".box");
+  let saverOn = false, idleTimer = null, clockTimer = null, saverPoll = null;
+  const THU = ["Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
+  function saverClock() {
+    const d = new Date();
+    $saver.querySelector(".clk").textContent = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+    $saver.querySelector(".dt").textContent = `${THU[d.getDay()]}, ${d.getDate()} tháng ${d.getMonth() + 1}`;
+    // dời nhẹ vị trí mỗi phút cho đỡ in hình
+    $sbox.style.left = (44 + Math.random() * 12) + "%";
+    $sbox.style.top = (42 + Math.random() * 16) + "%";
+    clockTimer = setTimeout(saverClock, 60000 - d.getSeconds() * 1000 - d.getMilliseconds() + 50);
+  }
+  async function saverStatus() {
+    const parts = [];
+    try {
+      const m = await api("/api/monitor");
+      const site = (m.sites || [])[0];
+      if (site) parts.push(`<span class="${site.ok ? "" : "bad"}"><i></i>Web ${site.ok ? "ổn" : "SẬP"}</span>`);
+      const top = (m.usage || []).slice().sort((a, b) => b.week - a.week)[0];
+      if (top) parts.push(`<span class="${top.week >= 90 ? "bad" : top.week >= 75 ? "warn" : ""}">${esc(top.login)} ${top.week}%</span>`);
+    } catch (e) { parts.push(`<span class="bad"><i></i>Mất kết nối Mac</span>`); }
+    $saver.querySelector(".st").innerHTML = parts.join("");
+  }
+  function showSaver() {
+    if (saverOn || editing || $sheet.classList.contains("show") || document.hidden) return armSaver();
+    saverOn = true; $saver.classList.add("show");
+    saverClock(); saverStatus();
+    saverPoll = setInterval(saverStatus, 60000);
+  }
+  function hideSaver() {
+    saverOn = false; $saver.classList.remove("show");
+    clearTimeout(clockTimer); clearInterval(saverPoll);
+    load(); pollDials();
+    if (data && page === data.pages.length) pollMonitor();
+    armSaver();
+  }
+  function armSaver() { clearTimeout(idleTimer); idleTimer = setTimeout(showSaver, SAVER_MS); }
+  // chạm vào màn chờ chỉ để mở lại, không bấm nhầm nút bên dưới
+  $saver.addEventListener("touchend", e => { e.preventDefault(); hideSaver(); });
+  $saver.addEventListener("click", e => { e.preventDefault(); hideSaver(); });
+  for (const ev of ["touchstart", "pointerdown", "keydown", "wheel"])
+    document.addEventListener(ev, () => { if (!saverOn) armSaver(); }, { capture: true, passive: true });
+  armSaver();
+
   load();
   document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
   addEventListener("resize", () => data && renderPage());
-  setInterval(() => { if (!document.hidden) load(); }, 15000);
-  setInterval(() => { if (!document.hidden) pollDials(); }, 3000);
+  setInterval(() => { if (!document.hidden && !saverOn) load(); }, 15000);
+  setInterval(() => { if (!document.hidden && !saverOn) pollDials(); }, 3000);
 })();
 </script>
 </body>
