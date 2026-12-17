@@ -136,12 +136,14 @@
   #saver { position: fixed; inset: 0; z-index: 50; background: #000; display: none; cursor: none;
     -webkit-user-select: none; user-select: none; }
   #saver.show { display: block; }
-  #saver .box { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); text-align: center;
-    transition: left 2s, top 2s; white-space: nowrap; }
-  #saver .clk { font-size: min(30vw, 46vh); font-weight: 200; letter-spacing: -.04em; line-height: 1; color: #d1d1d6;
-    font-feature-settings: "tnum"; }
-  #saver .dt { font-size: min(5vw, 7vh); color: #8e8e93; margin-top: 1vh; }
-  #saver .st { display: flex; gap: 18px; justify-content: center; margin-top: 3vh; font-size: min(3.4vw, 4.6vh); color: #636366; }
+  #saver .box { position: absolute; left: 0; top: 0; text-align: center; white-space: nowrap; will-change: transform;
+    color: #0a84ff; padding: 6px 14px; }
+  #saver .clk { font-size: min(16vw, 26vh); font-weight: 300; letter-spacing: -.03em; line-height: 1; color: currentColor;
+    font-feature-settings: "tnum"; transition: color .3s; }
+  #saver .box.corner .clk { animation: corner 1.2s ease-out; }
+  @keyframes corner { 0%, 30% { text-shadow: 0 0 24px currentColor; transform: scale(1.06); } 100% { text-shadow: none; transform: none; } }
+  #saver .dt { font-size: min(3.4vw, 5vh); color: currentColor; opacity: .65; margin-top: .6vh; transition: color .3s; }
+  #saver .st { display: flex; gap: 14px; justify-content: center; margin-top: 1.6vh; font-size: min(2.6vw, 3.8vh); color: #8e8e93; }
   #saver .st i { display: inline-block; width: .55em; height: .55em; border-radius: 50%; margin-right: 6px; background: #30d158; }
   #saver .st .bad { color: #ff453a; } #saver .st .bad i { background: #ff453a; }
   #saver .st .warn { color: #ff9f0a; }
@@ -860,9 +862,6 @@ const ICONS = {
     const d = new Date();
     $saver.querySelector(".clk").textContent = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
     $saver.querySelector(".dt").textContent = `${THU[d.getDay()]}, ${d.getDate()} tháng ${d.getMonth() + 1}`;
-    // dời nhẹ vị trí mỗi phút cho đỡ in hình
-    $sbox.style.left = (44 + Math.random() * 12) + "%";
-    $sbox.style.top = (42 + Math.random() * 16) + "%";
     clockTimer = setTimeout(saverClock, 60000 - d.getSeconds() * 1000 - d.getMilliseconds() + 50);
   }
   async function saverStatus() {
@@ -876,15 +875,42 @@ const ICONS = {
     } catch (e) { parts.push(`<span class="bad"><i></i>Mất kết nối Mac</span>`); }
     $saver.querySelector(".st").innerHTML = parts.join("");
   }
+  // Đồng hồ trôi chéo, chạm cạnh thì nảy lại và đổi màu; trúng góc thì loé sáng
+  const COLORS = ["#0a84ff", "#ff453a", "#30d158", "#ffd60a", "#bf5af2", "#ff9f0a", "#64d2ff", "#ff375f"];
+  let bx = 0, by = 0, vx = 1, vy = 1, ci = 0, raf = 0, lastT = 0;
+  const SPEED = 55; // px/giây
+  function nextColor() {
+    let n; do { n = Math.floor(Math.random() * COLORS.length); } while (n === ci);
+    ci = n; $sbox.style.color = COLORS[ci];
+  }
+  function bounce(t) {
+    raf = requestAnimationFrame(bounce);
+    if (t - lastT < 33) return; // ~30 khung/giây cho đỡ tốn pin
+    const dt = Math.min(0.1, (t - (lastT || t)) / 1000); lastT = t;
+    const W = innerWidth - $sbox.offsetWidth, H = innerHeight - $sbox.offsetHeight;
+    bx += vx * SPEED * dt; by += vy * SPEED * dt;
+    let hitX = false, hitY = false;
+    if (bx <= 0) { bx = 0; vx = 1; hitX = true; } else if (bx >= W) { bx = Math.max(0, W); vx = -1; hitX = true; }
+    if (by <= 0) { by = 0; vy = 1; hitY = true; } else if (by >= H) { by = Math.max(0, H); vy = -1; hitY = true; }
+    if (hitX || hitY) nextColor();
+    if (hitX && hitY) { $sbox.classList.remove("corner"); void $sbox.offsetWidth; $sbox.classList.add("corner"); }
+    $sbox.style.transform = `translate3d(${bx}px, ${by}px, 0)`;
+  }
+  function startBounce() {
+    bx = Math.random() * Math.max(0, innerWidth - $sbox.offsetWidth);
+    by = Math.random() * Math.max(0, innerHeight - $sbox.offsetHeight);
+    vx = Math.random() < .5 ? 1 : -1; vy = Math.random() < .5 ? 1 : -1;
+    lastT = 0; nextColor(); cancelAnimationFrame(raf); raf = requestAnimationFrame(bounce);
+  }
   function showSaver() {
     if (saverOn || editing || $sheet.classList.contains("show") || document.hidden) return armSaver();
     saverOn = true; $saver.classList.add("show");
-    saverClock(); saverStatus();
+    saverClock(); saverStatus(); startBounce();
     saverPoll = setInterval(saverStatus, 60000);
   }
   function hideSaver() {
     saverOn = false; $saver.classList.remove("show");
-    clearTimeout(clockTimer); clearInterval(saverPoll);
+    clearTimeout(clockTimer); clearInterval(saverPoll); cancelAnimationFrame(raf);
     load(); pollDials();
     if (data && page === data.pages.length) pollMonitor();
     armSaver();
